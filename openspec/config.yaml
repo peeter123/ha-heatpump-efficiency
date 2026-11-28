@@ -70,8 +70,10 @@ context: |
   Plain text only in names, labels and UI strings: no emoji. All user-facing text goes through translations
   (translations/en.json).
 
-  Documentation: README.md is the entry point and describes the current state. Every behaviour change updates the
-  docs in the same task group; superseded text is removed; no line-number citations.
+  Documentation: README.md is the entry point and describes the current state. docs/calculation.md,
+  docs/architecture.md and docs/development.md hold the calculation rules, the code structure and the development
+  steps. Every behaviour change updates the docs in the same task group; superseded text is removed; no
+  line-number citations.
 
   Before a task group starts, uncommitted changes in openspec/changes/<change-id>/ get a commit of their own,
   staged by explicit path: subject "Add planning artifacts for <change-id>" the first time, "Update planning
@@ -116,7 +118,7 @@ rules:
   tasks:
     - "Organize tasks into numbered groups (## 1., ## 2., ...) that can each be implemented and reviewed in a fresh session, relying only on the change artifacts and the repository."
     - Size each task group as one coherent commit that leaves the repository consistent (the validation passes); do not add commit tasks, since the apply workflow commits each group.
-    - Update README.md in the group that changes behaviour; never collect docs into a final group.
+    - Update the documentation file that owns the fact (README.md or docs/) in the group that changes behaviour; never collect docs into a final group.
     - Mark live-installation steps with their required authorization, and put them in a final group.
 
 operations:

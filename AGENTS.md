@@ -23,7 +23,8 @@ Read it, and the active change in `openspec/changes/`, before any work.
 - `pyproject.toml`: the ruff settings, copied from Home Assistant core's `pyproject.toml` at tag 2026.11.2 with
   only the adaptations commented in it, and the pytest settings (asyncio mode, `testpaths`) of both test folders.
 - `LICENSE`: the MIT licence.
-- `docs/`: images used by `README.md`.
+- `docs/`: `calculation.md` (the rules behind every figure), `architecture.md` (how the code works) and
+  `development.md` (the checks, tests, CI and brand script), and the images used by `README.md`.
 - `.github/workflows/`: the `validate.yml` workflow (hassfest, HACS action, the lint job that runs
   `scripts/lint.py`, and the Home Assistant tests job: `tests_ha/`, then `tests/` under coverage, the config flow
   gate at 100 %, and `scripts/coverage_gate.py` at 95 % for the total and every module).

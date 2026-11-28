@@ -147,8 +147,7 @@ Alternative: draw the diagrams as SVG files. Rejected in the proposal.
   becomes "Update the documentation file that owns the fact (README.md or docs/) in the group that changes
   behaviour; never collect docs into a final group".
 
-`AGENTS.md`: the `docs/` line lists the three pages and the README images. Its README sentence in the Development
-paragraph points to `docs/development.md`.
+`AGENTS.md`: the `docs/` line lists the three pages and the README images.
 
 ### D6. Commits on main
 

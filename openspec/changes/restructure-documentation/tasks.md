@@ -11,20 +11,20 @@ The base for every comparison with the old README is the commit that adds these 
 
 ## 1. Fact inventory, constitution and the development page
 
-- [ ] 1.1 Write `openspec/changes/restructure-documentation/fact-inventory.md` as in design D1. It has one line
+- [x] 1.1 Write `openspec/changes/restructure-documentation/fact-inventory.md` as in design D1. It has one line
   per paragraph, bullet and table of the old README, in README order, with a short label, its destination and an
   unticked box. The destination is `README#<section>`, `calculation`, `architecture`, `development` or
   `dropped: <reason>`. Verify: every `##` and `###` heading of the old README has at least one line, and every
   line has a destination.
-- [ ] 1.2 Amend `openspec/config.yaml` and `AGENTS.md` as in design D5: the documentation context line, the tasks
+- [x] 1.2 Amend `openspec/config.yaml` and `AGENTS.md` as in design D5: the documentation context line, the tasks
   rule on updating the file that owns the fact, and the `docs/` line of the layout. Verify: `openspec validate
   restructure-documentation --strict` passes, and neither file still says that `docs/` holds only images.
-- [ ] 1.3 Create `docs/development.md` from the README's Development section. It covers the lint entry point and
+- [x] 1.3 Create `docs/development.md` from the README's Development section. It covers the lint entry point and
   its exit codes, the two test sets, the coverage commands and the gate, the CI jobs and the brand script. Rewrite
   the prose by the writing rules and keep the commands byte for byte. In the README, the Development section
   becomes one sentence that links `docs/development.md`. Tick the inventory lines it moves. Verify: every
   development line of the inventory is ticked.
-- [ ] 1.4 Update `tests/test_integration_files.py` (design D4): `test_development_commands_equal_the_workflow`
+- [x] 1.4 Update `tests/test_integration_files.py` (design D4): `test_development_commands_equal_the_workflow`
   reads `docs/development.md` and finds the coverage block by its `coverage_gate.py` line; it also checks that the
   page names `python scripts/lint.py`. Add the ASCII test of the scenario "Pages are ASCII" over `README.md` and
   `docs/development.md`. Verify: `python scripts/lint.py` exits 0.

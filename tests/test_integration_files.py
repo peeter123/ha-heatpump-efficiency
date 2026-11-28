@@ -929,21 +929,6 @@ class TestReadme:
         for phrase in ("Diagnostics", "restarts at 0", "at most 2 hours behind"):
             assert phrase in troubleshooting
 
-    def test_development_commands_equal_the_workflow(self):
-        """The commands of the Development section are those of the Home Assistant tests job, in the same order."""
-        readme = (ROOT / "README.md").read_text(encoding="utf-8").replace("\r\n", "\n")
-        development = readme.split("\n## Development", 1)[1].split("\n## ", 1)[0]
-        block = re.findall(r"```sh\n(.*?)```", development, re.DOTALL)[1]
-        commands = block.strip().splitlines()
-        runs = workflow_commands(ha_tests_job())
-        assert commands == [
-            runs["ha"],
-            runs["pure"],
-            runs["gate"],
-            runs["json"],
-            "python scripts/coverage_gate.py coverage.json 95",
-        ]
-
     def test_examples_never_use_statistics_mean(self):
         """The YAML examples never use the mean statistic type."""
         readme = (ROOT / "README.md").read_text(encoding="utf-8").replace("\r\n", "\n")
@@ -964,3 +949,35 @@ class TestReadme:
         assert "entity.attributes.monthly" in joined
         assert re.search(r"state_attr\([^)]*'seasons'\)", joined)  # the season table
         assert not re.search(r"stat_types?:\s*(\[\s*)?mean", joined)
+
+
+class TestDocs:
+    """The pages under docs/ and the README against the workflow."""
+
+    def test_development_commands_equal_the_workflow(self):
+        """The commands of the development page are those of the Home Assistant tests job, in the same order."""
+        development = (
+            (ROOT / "docs" / "development.md")
+            .read_text(encoding="utf-8")
+            .replace("\r\n", "\n")
+        )
+        assert "python scripts/lint.py" in development
+        blocks = re.findall(r"```sh\n(.*?)```", development, re.DOTALL)
+        block = next((text for text in blocks if "coverage_gate.py" in text), None)
+        assert block, "no sh block with coverage_gate.py"
+        commands = block.strip().splitlines()
+        runs = workflow_commands(ha_tests_job())
+        assert commands == [
+            runs["ha"],
+            runs["pure"],
+            runs["gate"],
+            runs["json"],
+            "python scripts/coverage_gate.py coverage.json 95",
+        ]
+
+    def test_pages_are_ascii(self):
+        """The README and the pages under docs/ are plain ASCII."""
+        pages = ["README.md", "docs/development.md"]
+        for page in pages:
+            text = (ROOT / page).read_text(encoding="utf-8")
+            assert text.isascii(), page
