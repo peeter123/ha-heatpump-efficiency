@@ -10,5 +10,5 @@
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/peeter123/ha-heatpump-efficiency/issues",
   "quality_scale": "gold",
-  "version": "0.3.0"
+  "version": "0.3.1"
 }

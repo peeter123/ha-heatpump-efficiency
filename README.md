@@ -14,7 +14,7 @@ integrations and never controls a heat pump. Cost is not part of the integration
 
 ## Status
 
-Version 0.3.0. The integration is installable through the Home Assistant Marketplace from its GitHub link (see
+Version 0.3.1. The integration is installable through the Home Assistant Marketplace from its GitHub link (see
 Installation). It declares the Gold tier of Home Assistant's Integration Quality Scale. The record of every rule, with
 the reason for each exemption, is in [quality_scale.yaml](custom_components/heatpump_efficiency/quality_scale.yaml).
 
