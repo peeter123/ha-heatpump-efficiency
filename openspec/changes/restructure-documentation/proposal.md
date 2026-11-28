@@ -16,7 +16,7 @@ the workings with mermaid diagrams.
 
 ## What Changes
 
-- **`README.md` becomes the user page.** About 300 lines, without mermaid:
+- **`README.md` becomes the user page.** About 530 lines (owner's decision 2026-11-28), without mermaid:
   - what the integration does, the screenshot, and "How it calculates" in four bullets;
   - installation, setup with every form field, choosing statistics, the sensors and their attributes;
   - the example cards and the example automation (they stay, see the `efficiency-series` requirement "Chart
@@ -46,7 +46,7 @@ the workings with mermaid diagrams.
   coverage gate, the CI jobs and the brand script.
 - **Tests.** `tests/test_integration_files.py` follows the content:
   - the development-commands test reads `docs/development.md`;
-  - the migration phrases are checked in `docs/architecture.md` instead of the README's Setup section;
+  - the migration phrases are checked in `docs/architecture.md` as well as in the README's Setup section;
   - new checks: the README links the three files, each docs file is ASCII, and the diagrams are present as mermaid
     blocks;
   - every other README check stays (form labels, issue titles, season defaults, the cooling unit, YAML examples,

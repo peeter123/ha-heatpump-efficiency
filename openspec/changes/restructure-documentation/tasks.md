@@ -132,4 +132,3 @@ The base for every comparison with the old README is the commit that adds these 
 ## Workflow follow-up
 
 - Whole-change review, then sync the `packaging` delta and archive the change.
-- Update the project's hub note in the knowledge base with the new documentation layout.

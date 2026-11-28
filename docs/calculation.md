@@ -165,8 +165,7 @@ Before the first reads:
   a failed read after the first success keeps the metadata read before.
 
 The series attributes `daily` and `monthly` of an available sensor can miss the points of a history read while it
-fails, because availability follows the sensor's own value only. An automation that must also react to an unavailable
-sensor has to test for `unavailable` as well as `unknown`.
+fails, because availability follows the sensor's own value only.
 
 The decision flowchart shows the decision for one period sensor, in the order the code applies it. A failed read wins
 over every unknown reason. It is drawn from these functions:
@@ -327,7 +326,8 @@ The season sensor state diagram is drawn from these functions:
 - `seasons.season_points` builds the points of `seasons`.
 - `engine._season_result` gives the shown season, the empty result when no season has begun, and the unavailable flag.
 - `engine._service_season` sets that flag through `engine.ranges_read_failed` and `engine.boundary_read_failed`.
-- `engine._unknown_result` sets it through `engine.service_read_failed`, before the first metadata or first-hours read.
+- `engine.compute` calls `engine.service_read_failed` and passes the flag to `engine._unknown_result`, before the first
+  metadata or first-hours read.
 - `sensor_model.season_attributes` and `sensor.SeasonEfficiencySensor` give the attributes and the availability.
 
 ```mermaid

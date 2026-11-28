@@ -863,7 +863,7 @@ class TestReadme:
             assert default in readme
 
     def test_defrost_setup_is_documented(self):
-        """The README documents the defrost setup and drops the superseded text."""
+        """The README Setup and docs/architecture.md document the defrost setup; no page keeps the superseded text."""
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         setup = readme.split("\n## Setup", 1)[1].split("\n## Sensors", 1)[0]
         translations = load(PACKAGE / "translations" / "en.json")

@@ -8,15 +8,18 @@ It is universal: you map your own energy statistics in the setup UI (heat output
 Overall). It only reads statistics. It never imports, adjusts or clears statistics, never calls services of other
 integrations and never controls a heat pump. Cost is not part of the integration: it creates no cost entities.
 
-![The efficiency sensors per service (Cooling, Heating, Hot water and Overall) with their icons, on the integration's device page](docs/sensors.png)
+![The efficiency sensors per service (Cooling, Heating, Hot water and Overall) with their icons,
+on the integration's device page](docs/sensors.png)
 
-*The author's own installation (an Ecoforest ecoGEO heat pump), shown as an example. On another installation the device and sensor names follow the name you give the integration entry.*
+*The author's own installation (an Ecoforest ecoGEO heat pump), shown as an example. On another installation the
+device and sensor names follow the name you give the integration entry.*
 
 ## Status
 
 Version 0.3.1. The integration is installable through the Home Assistant Marketplace from its GitHub link (see
 Installation). It declares the Gold tier of Home Assistant's Integration Quality Scale. The record of every rule, with
-the reason for each exemption, is in [quality_scale.yaml](custom_components/heatpump_efficiency/quality_scale.yaml).
+the reason for each exemption and open item, is in
+[quality_scale.yaml](custom_components/heatpump_efficiency/quality_scale.yaml).
 
 ## Use cases
 
@@ -24,9 +27,10 @@ the reason for each exemption, is in [quality_scale.yaml](custom_components/heat
   12 months, the way your meters count it.
 - Follow each service (Heating, Hot water, Cooling) and the whole unit (Overall) separately. A cooling figure,
   especially in BTU/Wh, is not comparable with a heating figure.
-- Follow the efficiency per day and per month in a chart, and per season in a table (see "Example dashboard cards").
-- Measure a seasonal performance factor of your own installation next to the rated SCOP or SEER of the data sheet (see
-  "Measured versus rated SCOP and SEER").
+- Follow the efficiency per day and per month in a chart, and per season in a table (see "Example dashboard cards"),
+  for example to see the effect of a changed setting or a service visit.
+- Measure a seasonal performance factor of your own installation, as it really ran, next to the rated SCOP or SEER
+  of the data sheet (see "Measured versus rated SCOP and SEER").
 - Correct the efficiency for the heat a defrost takes from the circuit, when you have a statistic for it (see [The
   defrost correction](docs/calculation.md#the-defrost-correction-and-its-baseline)).
 
@@ -202,11 +206,12 @@ sensors.
   writes no logbook entries. It is unknown when the period is unknown, and unavailable while a statistics read that its
   value needs has failed (see [Unknown or unavailable](docs/calculation.md#unknown-or-unavailable)).
 - The Cooling sensors show the unit `BTU/Wh` when the Cooling efficiency unit is BTU/Wh (the W/W ratio times 3.412142)
-  and no unit when it is W/W. The other sensors, Overall included, have no unit. No sensor has a device class.
+  and no unit when it is W/W, so W/W entities are the same as before. The other sensors, Overall included, have no unit.
+  No sensor has a device class.
 - Icons per service, also on the season sensor: `mdi:radiator` for Heating, `mdi:water-boiler` for Hot water,
   `mdi:snowflake` for Cooling and `mdi:heat-pump` for Overall. You can choose another icon in the entity's settings.
 - The default entity ID follows the device and sensor names when the entity is first created, for example
-  `sensor.heat_pump_hot_water_month_to_date` for a heat pump named "Heat Pump".
+  `sensor.heat_pump_hot_water_month_to_date` for a heat pump named "Heat Pump" (these names are examples).
 - The unique ID is `<config entry id>_<service>_<period>`, with the service `heating`, `hot_water`, `cooling` or
   `overall` and the period `today`, `month_to_date`, `year_to_date` or `rolling_12_months`. A season sensor ends in
   `heating_season` (Heating and Overall) or `cooling_season` (Cooling), for example
@@ -265,11 +270,11 @@ of the season) and `includes_estimated` of the other sensors:
   latest first statistics hour of its defrost statistics). The attribute is excluded from the recorder, so only the
   current state carries it.
 
-**Measured versus rated SCOP and SEER.** A season sensor is the measured seasonal figure, a seasonal performance factor:
-the heat or cooling energy over the electrical energy of the season, as the installation really ran, including its
-defrosting, pumps and standby as far as the mapped meters count them. It is not the rated SCOP (heating) or SEER
-(cooling) of a data sheet, which is calculated for standard climates, load profiles and temperatures. The measured value
-is the one that matches your bill. The Cooling season figure is in the Cooling unit of the setup.
+**Measured versus rated SCOP and SEER.** A season sensor is the measured seasonal figure, a seasonal performance
+factor. It is the heat or cooling energy over the electrical energy of the season, as the installation really ran. It
+includes defrosting, pumps and standby as far as the mapped meters count them. It is not the rated SCOP (heating) or
+SEER (cooling) of a data sheet. The rating is calculated for standard climates, load profiles and temperatures. The
+measured value is the one that matches your bill. The Cooling season figure is in the Cooling unit of the setup.
 
 ### Update timing and caching
 
@@ -437,8 +442,8 @@ statistics. The statistics you mapped, which belong to other integrations, are n
   longer](docs/calculation.md#valid-per-day-or-longer)).
 - **Measured, not rated.** A season sensor is not the rated SCOP or SEER of a data sheet.
 - **Cooling unit change.** When the Cooling sensors already have long-term statistics, a change of the Cooling
-  efficiency unit makes Home Assistant stop compiling new long-term statistics for them until you fix the statistics or
-  change the unit back (see "Changing the cooling unit").
+  efficiency unit makes Home Assistant stop compiling new long-term statistics for them. This lasts until you fix the
+  statistics or change the unit back (see "Changing the cooling unit").
 
 ## Troubleshooting
 
@@ -456,8 +461,8 @@ to change.
   unknown meanwhile, not unavailable: reading a missing statistic is not a failed read.
 - **Statistic is not an energy statistic for (heat pump):** the statistic's unit is not an energy unit, for example
   power in W. Map an energy statistic instead, or restore the energy unit of the source. If a sensor's unit changes to a
-  non-energy unit, Home Assistant stops writing its statistics and keeps the energy unit in the metadata until you fix
-  the statistics (Settings, Tools, Statistics), so you first see "Statistic stopped updating" after 2 hours, not this
+  non-energy unit, Home Assistant stops writing its statistics. It keeps the energy unit in the metadata until you fix
+  the statistics (Settings, Tools, Statistics). So you first see "Statistic stopped updating" after 2 hours, not this
   issue.
 - **Statistic has no running sum for (heat pump):** the statistic only has a mean (or similar), so energy changes cannot
   be calculated. Map a statistic with a running sum, such as a total increasing energy sensor.
@@ -521,7 +526,8 @@ Download diagnostics from the entry's menu (Settings, Devices & services, the he
 diagnostics). They hold:
 
 - the options, the metadata of the mapped statistics, the windows of the last reads and the season dates;
-- the cached energies, the season boundary reads and the season points;
+- the cached energies of every period, the boundary reads of the seasons (instant, readings, reasons, first hours,
+  read time) and the season points;
 - the defrost statistics per service with their start, first statistics hours and baselines, and the defrost energy, the
   uncorrected efficiency and `defrost_since` of each period and season of a corrected service;
 - the statistics whose first-hours read failed at the last attempt, and the last error of every read.
