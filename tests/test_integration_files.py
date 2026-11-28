@@ -977,7 +977,26 @@ class TestDocs:
 
     def test_pages_are_ascii(self):
         """The README and the pages under docs/ are plain ASCII."""
-        pages = ["README.md", "docs/development.md"]
+        pages = ["README.md", "docs/calculation.md", "docs/development.md"]
         for page in pages:
             text = (ROOT / page).read_text(encoding="utf-8")
             assert text.isascii(), page
+
+    def test_calculation_page_has_diagrams_and_sections(self):
+        """The calculation page has at least three mermaid blocks, one a state diagram, and its sections."""
+        page = (
+            (ROOT / "docs" / "calculation.md")
+            .read_text(encoding="utf-8")
+            .replace("\r\n", "\n")
+        )
+        blocks = re.findall(r"```mermaid\n(.*?)```", page, re.DOTALL)
+        assert len(blocks) >= 3
+        assert any(block.lstrip().startswith("stateDiagram-v2") for block in blocks)
+        headings = re.findall(r"^#{2,3} (.+)$", page, re.MULTILINE)
+        for topic in (
+            "periods",
+            "unknown or unavailable",
+            "defrost correction",
+            "seasons",
+        ):
+            assert any(topic in heading.lower() for heading in headings), topic

@@ -29,8 +29,8 @@ It declares the Gold tier of Home Assistant's Integration Quality Scale. The rec
   "Example dashboard cards"), for example to see the effect of a changed setting or a service visit.
 - Measure a seasonal performance factor of your own installation, as it really ran, next to the rated SCOP or SEER
   of the data sheet (see "Measured versus rated SCOP and SEER").
-- Correct the efficiency for the heat a defrost takes from the circuit, when you have a statistic for it (see "The
-  defrost correction").
+- Correct the efficiency for the heat a defrost takes from the circuit, when you have a statistic for it (see
+  [The defrost correction](docs/calculation.md#the-defrost-correction-and-its-baseline)).
 
 ## Supported heat pumps
 
@@ -73,8 +73,7 @@ Home Assistant needs no YAML.
   - **Electrical energy statistics:** one or more statistics of the electricity used for that service. Several are
     added together. Required as soon as an output statistic is chosen, and the reverse.
   - **Measured since:** optional. The first day for which the history is measured rather than estimated. It is
-    used only to mark daily and monthly points and periods as including estimated history (see Estimated marks
-    below); leave it empty when all history is measured. A date
+    used only to mark daily and monthly points and periods as including estimated history (see [Estimated marks](docs/calculation.md#estimated-marks)); leave it empty when all history is measured. A date
     set on a service without statistics is not kept, because that service is not configured.
   - **Cooling efficiency unit:** only in the Cooling section. **W/W** (the default) or **BTU/Wh**, where
     BTU/Wh = W/W x 3.412142 (1 W = 3.412142 BTU/h). The unit applies to every Cooling efficiency figure; Overall
@@ -82,8 +81,8 @@ Home Assistant needs no YAML.
     dropped when Cooling is left empty. See Changing the cooling unit below.
   - **Defrost heat statistics:** only in the Heating and Hot water sections, optional. One or more statistics of the
     heat a defrost takes from that circuit (energy with a running sum). Several are added together. With one
-    mapped, the efficiency of that service and of Overall is corrected: see "The defrost correction" under
-    Definitions, and "Sensors" for the attributes it adds. The field alone does not configure the service (a
+    mapped, the efficiency of that service and of Overall is corrected: see [The defrost correction](docs/calculation.md#the-defrost-correction-and-its-baseline),
+    and "Sensors" for the attributes it adds. The field alone does not configure the service (a
     Heating section with only a defrost statistic gets no Heating sensors, and its measured-since date is not
     kept), but it corrects Overall when Overall is configured. Where to map it:
     - A unit that always takes its defrost heat from one circuit by a setting maps the statistic under that
@@ -150,8 +149,8 @@ alone maps nothing. The two defrost errors are shown on the section of the defro
 **a defrost heat statistic may be mapped only once** (the same statistic in Heating and Hot water, or also chosen
 as an output or electrical statistic; the message names it) and **the defrost heat statistics of this section
 correct nothing** (the service is not configured and Overall is not either). Mapping a defrost statistic under a
-service that is not configured is fine when Overall is configured, because Overall subtracts it. An external statistic has only hourly values, so its service is read hourly; see
-the definitions below.
+service that is not configured is fine when Overall is configured, because Overall subtracts it. An external statistic has only hourly values, so its service is read hourly (see
+[External statistics read hourly](docs/calculation.md#external-statistics-read-hourly)).
 
 An example mapping uses generic names such as `sensor.heat_pump_heat_energy` (output) and
 `sensor.heat_pump_electric_energy` (electricity) for Heating.
@@ -175,8 +174,7 @@ or estimated. Set it per service in the form, so that periods reaching before it
 
 The firmware's `Total Defrost Energy` counter (`sensor.<device>_total_defrost_energy`) is the defrost heat
 statistic of this example, mapped under Heating. It counts since 18 November 2026 and is not backfilled, so
-periods and points that start earlier are only partly corrected and are flagged (see "The defrost correction"
-under Definitions).
+periods and points that start earlier are only partly corrected and are flagged (see [The defrost correction](docs/calculation.md#the-defrost-correction-and-its-baseline)).
 
 ### Changing the cooling unit
 
@@ -208,8 +206,7 @@ named after the heat pump: **today**, **month to date**, **year to date** and **
 Cooling and Overall also get a **season** sensor (see "Season sensors" below); Hot water has none. A service that
 is not configured gets none. The state is the efficiency (a ratio, for example 3.60) with no unit (except Cooling in BTU/Wh, see below), 2 decimals and
 state class measurement, so Home Assistant writes no logbook entries for it. It is unknown when the period is
-unknown, and unavailable while a statistics read that its value needs has failed (see "Unknown and unavailable"
-in the definitions below).
+unknown, and unavailable while a statistics read that its value needs has failed (see [Unknown or unavailable](docs/calculation.md#unknown-or-unavailable)).
 
 The Cooling sensors (the four periods and the season) show the unit `BTU/Wh` when the Cooling efficiency unit is
 BTU/Wh (the figure is the W/W ratio times 3.412142), and no unit when it is W/W, so W/W entities are the same as
@@ -237,7 +234,7 @@ Attributes of every sensor:
   start limit (the effective start).
 - `includes_estimated`: true when the period starts before the measured-since date of its service.
 
-When a defrost heat statistic is mapped for a service (see "The defrost correction" under Definitions), the
+When a defrost heat statistic is mapped for a service (see [The defrost correction](docs/calculation.md#the-defrost-correction-and-its-baseline)), the
 Heating, Hot water and Overall sensors, season sensors included, have three more attributes; Cooling and services
 without a defrost statistic never have them:
 
@@ -261,16 +258,11 @@ current state carries them.
 
 ### Season sensors
 
-The Heating, Overall and Cooling season sensors show the efficiency of a whole season (see "Seasons" under
-Definitions): the heating season for Heating and Overall, the cooling season for Cooling. While a season runs the
-sensor is that season so far; between seasons it is the last finished season; it is unknown before the first
-season has begun within the mapped history, when the efficiency of the season is unknown, or when the entry has
-no valid season dates; it is unavailable while a read that the shown season needs has failed (see "Unknown and
-unavailable"). The sensor has no attributes when no season has begun, when the entry has no valid season
-dates, or while it is unavailable. With a dead mapped statistic (no current rows) it keeps its attributes and
-`seasons`: seasons not yet read show null figures, and finished seasons read earlier keep their figures until the
-entry is reloaded. A season that has begun but whose efficiency is unknown keeps its
-attributes, with its efficiency null in `seasons`. The state has 2 decimals, state class
+The Heating, Overall and Cooling season sensors show the efficiency of a whole season (see
+[Seasons](docs/calculation.md#seasons)): the heating season for Heating and Overall, the cooling season for Cooling.
+While a season runs the sensor is that season so far; between seasons it is the last finished season. When the sensor
+is unknown or unavailable, and what its attributes are then, see
+[Season sensor states](docs/calculation.md#season-sensor-states). The state has 2 decimals, state class
 measurement and, for Cooling in BTU/Wh, the unit `BTU/Wh`.
 
 Attributes of a season sensor, besides the `output_energy`, `electrical_energy`, `period_start` and
@@ -298,8 +290,7 @@ figure is in the Cooling unit of the setup.
 The sensors update every 5 minutes at second 30 (for example 12:05:30), 20 seconds after Home Assistant has
 compiled the 5-minute statistics, and once when the integration loads or reloads. Each update reads today's
 5-minute statistics, so a value is at most about one 5-minute period old. Every period of a service or Overall
-ends at the last statistics that all its mapped statistics have (see "Periods end at the last common statistics"
-below). A service or Overall that uses an external statistic is read from hourly statistics instead and ends at
+ends at the last statistics that all its mapped statistics have (see [The end at the last common statistics](docs/calculation.md#the-end-at-the-last-common-statistics)). A service or Overall that uses an external statistic is read from hourly statistics instead and ends at
 its last hourly statistic.
 
 Completed history is cached. Completed months are read when the integration loads and then once per month, and
@@ -309,11 +300,11 @@ every update; Home Assistant usually serves it from memory. A read is made again
 is no longer inside the cached one (the history of a statistic starts earlier), when its last read failed, or when
 it did not cover every mapped statistic yet (a lagging statistic); such a retry happens at every update until it
 succeeds. A failed read never breaks the integration: the sensors whose value needs it are unavailable until it
-succeeds (see "Unknown and unavailable" in the definitions), every other sensor keeps its figure, and the failure
+succeeds (see [Unknown or unavailable](docs/calculation.md#unknown-or-unavailable)), every other sensor keeps its figure, and the failure
 is logged once at info level (see "Sensors are unavailable" under Troubleshooting).
 
 Finished seasons are not summed from days. Each is computed from the running counters of its statistics at the
-season's two boundaries (see "Seasons" under Definitions). A boundary is read when the integration loads or when
+season's two boundaries (see [Finished seasons are read once](docs/calculation.md#finished-seasons-are-read-once-from-the-counters)). A boundary is read when the integration loads or when
 its season has just ended, once more at the first update of the following day, and again when a mapped
 statistic's first statistics hour moves. A failed read is tried again at the next update. A read made before a
 statistic had statistics up to the boundary is tried again at the first update at which it has. A boundary whose
@@ -486,9 +477,9 @@ touched by removing this one.
 - **No cost figures.** The integration shows efficiency only. It has no price source and creates no cost entities.
 - **Only as good as the mapped counters.** The efficiency is a ratio of the energy changes of the statistics you
   map. A meter that misses energy, includes or leaves out standby, restarts at 0 or has estimated history gives a figure that
-  reflects that (see "A statistic restarts at 0" and "Estimated marks").
-- **Short periods.** The defrost correction is meant for a day or longer; there is no hourly figure (see "Valid per
-  day or longer").
+  reflects that (see "A statistic restarts at 0" and [Estimated marks](docs/calculation.md#estimated-marks)).
+- **Short periods.** The defrost correction is meant for a day or longer; there is no hourly figure (see
+  [Valid per day or longer](docs/calculation.md#valid-per-day-or-longer)).
 - **Measured, not rated.** A season sensor is the measured figure of your installation, not the rated SCOP or SEER
   of a data sheet.
 - **Cooling unit change.** When the Cooling sensors already have long-term statistics, changing the Cooling
@@ -551,8 +542,7 @@ statistics).
 
 ### Sensors are unavailable
 
-A sensor is unavailable while a statistics read that its value needs has failed (see "Unknown and unavailable"
-in the definitions); the sensors that do not need that read stay available. Each failure is logged once, at info
+A sensor is unavailable while a statistics read that its value needs has failed (see [Unknown or unavailable](docs/calculation.md#unknown-or-unavailable)); the sensors that do not need that read stay available. Each failure is logged once, at info
 level, when the read fails or its error changes, and once when it works again, for example:
 
 ```
@@ -583,153 +573,19 @@ statistics hours and baselines, the defrost
 energy, the uncorrected efficiency and `defrost_since` of each period and season of a corrected service, the
 statistics whose first-hours read failed at the last attempt, and the last error of every read. Nothing in it is redacted; it holds statistic IDs and energies only. Attach it when you report a problem.
 
-## Definitions
+## How it calculates
 
-- **Efficiency is a ratio of energy changes.** For a period, efficiency is the sum of the change of the mapped
-  output (heat) statistics divided by the sum of the change of the mapped electrical statistics over that period,
-  with all energies in kWh. For example 180.0 kWh of heat from 50.0 kWh of electricity is 3.60. Several output
-  statistics (for example for Overall) are summed first. The result has 2 decimals.
-- **Not a time average.** A day whose hot water output rose by 8.91 kWh and electricity by 2.86 kWh has an
-  efficiency of 3.12, even if a live COP sensor averaged 4.0 over that day.
+- **A ratio of energy changes.** The efficiency of a period is the change of the mapped output energy divided by the
+  change of the mapped electrical energy, never a time average of live COP readings.
 - **The 0.1 kWh rule.** When the electrical change of a period is below 0.1 kWh, the efficiency is unknown, not a
-  large number. The output and electrical energies of the period are still shown as attributes.
-- **Periods in the Home Assistant time zone.** Every period ends at the latest statistics (normally the last
-  5-minute statistics, a few minutes ago) and starts at the start of a day: today on the
-  current day, month to date on the 1st, year to date on 1 January, and the rolling 12 months on the same calendar
-  day one year earlier (the last day of that month when that day does not exist, so 29 February 2028 starts at
-  28 February 2027). On a daylight saving day the periods neither overlap nor leave a gap.
-- **When a day starts.** Home Assistant's hourly statistics start on whole UTC hours, so a day starts at the first
-  whole UTC hour at or after local midnight. In most time zones that is local midnight. In a time zone whose offset
-  is not a whole number of hours it is later: 00:30 in Asia/Kolkata (UTC+05:30), so there today, month to date,
-  year to date and the rolling 12 months start at 00:30, and until 00:30 today is still the previous day. On a day
-  whose local midnight does not exist (the clocks jump from 00:00 to 01:00) the day starts at its first existing
-  hour. No energy around midnight is missed or counted twice.
-- **Period start limited to the mapped history.** When the first statistics hour of a mapped output or electrical
-  statistic lies after a period's start, the period starts at the first day start at or after the latest first
-  statistics hour among the output and electrical statistics of that service or Overall. A history starting
-  13 November at 14:00 gives 14 November 00:00, so no heat without matching electricity is counted. The sensor
-  reports that effective start. A defrost statistic never limits it (see "Defrost history never limits a period").
-  When the limited period has not begun yet (for example the history starts today at 09:00), the sensor is unknown
-  until tomorrow. This also holds for an output or electrical statistic so new that it has no hourly statistics
-  yet, only 5-minute ones: its service or Overall is unknown until the first update of the next day reads its first
-  statistics hour, never a figure from the other counters' whole history. The daily
-  and monthly series are limited the same way. A defrost statistic with only 5-minute statistics does not make
-  its service unknown: its heat is subtracted and the periods are flagged (see "Defrost history never limits a
-  period"). When a backfill later extends the history, the periods are unknown
-  until the older statistics have been read, and then start at their usual start.
-- **Periods end at the last common statistics.** Every period of a service or Overall ends where the statistics of
-  all its mapped counters end: at the earliest end of their last statistics, at most now. When one sensor goes
-  offline, for example the electricity meter of Heating has had no statistics since 08:20 and it is 10:20, every
-  period of Heating ends at 08:20 for both counters, so no heat is counted without matching electricity. The other
-  services are not affected. When a mapped statistic has no 5-minute statistics in the last 3 hours and none today
-  (no hourly ones for a service read hourly), or its last statistics end before today started, every period of its
-  service or Overall is unknown until it reports again.
-- **Never a partial figure.** A period is unknown rather than 0 when a statistics read it needs did not cover the
-  whole period, or was made before one of its mapped statistics had statistics up to the end of that read (such a
-  read is tried again at every update), or when any of its mapped statistics has no statistics at all. While a
-  statistics read it needs has failed it is unavailable instead (see "Unknown and unavailable"). Every sensor is
-  also unavailable until the statistics metadata has been read successfully once (it tells which statistics are
-  external and read hourly); the metadata is read at every update, and a failed read after the first success keeps
-  the metadata read before. A figure is never computed from part of its period. A legitimate 0.00 is still shown
-  as 0.00.
-- **Unknown and unavailable.** A sensor is unknown when every read it needs worked and there is still no figure: the
-  period has not begun, a mapped statistic has no data or is behind, a read did not cover the period yet, or the
-  electricity is below 0.1 kWh. A sensor is unavailable while a statistics read that its value needs failed at its
-  latest attempt, and it shows its figure again at the first update at which that read succeeds. A period sensor
-  needs the read of today's statistics of its service or Overall (5-minute statistics, or hourly ones for a service
-  read hourly) and the reads of the completed days and months that its period uses; so a failed read of completed
-  months makes year to date and rolling 12 months unavailable while today and month to date stay available, and a
-  failed read of today's statistics makes every period sensor of the services that read it unavailable. A
-  service that reads hourly statistics but also maps a statistic with 5-minute statistics (Overall, for example) is
-  unavailable too, for the periods that use completed days or months read at that update, while the 5-minute read
-  fails; its other periods stay available. A season
-  sensor needs the same reads for a running season, and the boundary reads (the running counters at the season's
-  two boundaries) for a finished one, unless an earlier read of a boundary is kept. Every sensor of a service is
-  unavailable until the statistics metadata has been read once and, for that service, until the first statistics
-  hour of each of its mapped statistics has been read once. A later failure of either keeps the last good values and
-  changes nothing. An unavailable sensor has no attributes. An available sensor's series attributes (`daily` and
-  `monthly`) can miss the points of a history read while it fails, because availability follows the sensor's own
-  value only. An automation that must also react to an unavailable
-  sensor has to test for `unavailable` as well as `unknown`.
-- **External statistics read hourly.** A statistic imported by another integration (an external statistic) has
-  only hourly statistics. A service or Overall that uses one reflects its counters up to the last hour for which
-  all its statistics have hourly statistics: at 14:20, with hourly statistics up to 14:00, every period of that
-  service or Overall ends at 14:00 for both counters, while the other services end at their last 5-minute
-  statistics (14:15).
-- **The defrost correction.** When a defrost heat statistic is mapped for Heating or Hot water, the heat a defrost
-  takes from the circuit is not useful heat, so the efficiency of that service is (output - defrost heat) /
-  electricity, all in kWh: 36.8 kWh of heat with 1.84 kWh of defrost heat from 9.2 kWh of electricity is 3.80
-  instead of 4.00. Overall subtracts the defrost heat of both sections: (50.0 - (2.0 + 0.5)) / 12.5 is 3.80.
-  Cooling is never corrected, and a defrost statistic of a service that is not configured corrects only Overall.
-  Without a defrost statistic nothing changes. The same correction applies to periods, the daily and monthly
-  series and seasons; the output energy attribute stays the measured output.
-- **Defrost history never limits a period.** A defrost statistic never moves the effective start of its service
-  or Overall: year to date on 22 November 2026 still starts on 1 January 2026 when the first statistics hour of the
-  defrost statistic is 18 November 2026 at 10:00. It counts from the end of its first statistics hour, with its
-  running sum at that point (its first sum) as its baseline: before then it counts as 0 kWh, whatever its first
-  sum is, and the energy of the first hour itself is not counted. An external or imported counter that does not
-  start at 0 is therefore handled: a counter whose first sum is 500.0 kWh and that has counted 2.0 kWh more by the
-  end of that day gives 2.0 kWh of defrost heat for that day, not 502.0, and month to date and year to date
-  subtract 2.0 kWh for it. Periods, points and seasons that start before the end of that first hour are
-  uncorrected for the earlier part, and are flagged: `defrost_since` is the end of the first hour (18 November 2026
-  11:00) on a period that starts before it, `defrost_partial` marks such a daily, monthly or season point (the
-  daily point of 18 November is marked, the one of 19 November is not). A finished season before the defrost
-  statistic has 0.0 kWh of defrost heat and the same efficiency as without correction; a finished season that
-  spans its start counts from the baseline (a first sum of 500.0 kWh on 15 November 2025 at 10:00 and 520.0 kWh at
-  the end of the season give 20.0 kWh). A defrost statistic that has only 5-minute statistics yet counts as
-  starting now, from 0, so every period and point is flagged until the next day's first update reads its first
-  hour and baseline; from then on the energy of that first hour is no longer counted, so that day's defrost
-  figure can drop slightly. A service that is read hourly (an external statistic among its statistics) has no hourly
-  statistics of a newly mapped defrost statistic until Home Assistant has compiled its first hour, so its figures
-  are unknown for at most about an hour.
-- **Unknown, never a fallback.** A corrected efficiency is unknown, never the uncorrected figure, when the defrost
-  energy of the period is unknown: the defrost statistic is missing or has no statistics, or a read did not cover
-  it yet. The defrost statistics count as mapped statistics of their service for the rules above, so a defrost
-  statistic that is behind or offline ends every period of its service at its last statistics, an external one
-  makes the service read hourly, and a history read made before it had caught up is read again. The uncorrected
-  efficiency stays available as an attribute wherever the output and electrical energies are known. A corrected
-  output of 0 or less (output minus defrost heat) is unknown too, with the defrost energy still shown.
-- **The 0.1 kWh rule stays on electricity.** The corrected efficiency is unknown when the electrical energy is
-  below 0.1 kWh (0.05 kWh is unknown); a small corrected output above 0 is a real figure (1.0 kWh of output and
-  0.8 kWh of defrost heat over 0.5 kWh of electricity is (1.0 - 0.8) / 0.5 = 0.40).
-- **Valid per day or longer.** The defrost heat is counted when the defrost happens, while the reheating after it
-  is counted over the following hours, so a figure for a short period can dip right after a defrost. The
-  correction is meant for a day or longer; there is no hourly figure.
-- **Seasons.** A season runs from the start of its start day to the end of its end day, as statistics days in the
-  Home Assistant time zone, and recurs every year; the heating season is used for Heating and Overall and the
-  cooling season for Cooling (Hot water has none). With the default northern heating season from 1 October to
-  30 April, the season that starts on 1 October 2026 ends at the start of 1 May 2027; a season whose start is
-  later in the year than its end crosses the new year. The cooling season from 1 June to 30 September of 2026
-  covers 1 June 2026 00:00 up to 1 October 2026 00:00. An end on 28 February includes 29 February in a leap year.
-- **A season is a period.** Its efficiency follows the rules above: a ratio of energy changes (9000.0 kWh of heat
-  from 2500.0 kWh of electricity is 3.60), the 0.1 kWh rule, and a start limited to the mapped history. When the
-  heating season started on 1 October 2026 and the history starts on 13 November 2026 at 14:00, the season is
-  computed from 14 November 2026 00:00 and is not complete. While a season runs it ends at the last common
-  statistics, like year to date, and is never a partial figure. A season with an unknown efficiency keeps its
-  place in the history with the efficiency null and its energies shown.
-- **The state between seasons.** While a season runs, a season figure is that season so far (on 15 January 2027:
-  1 October 2026 to now). Between seasons it is the last finished season (on 15 July 2027: 1 October 2026 to
-  30 April 2027). It is unknown while no season has begun within the mapped history (Cooling statistics that
-  start on 13 November 2026 give no cooling season before 1 June 2027). The history lists every season from the
-  one that contains the start of the mapped history up to the current or last one, oldest first (statistics that
-  start on 1 September 2023, on 15 January 2027 and with the default heating season: the seasons starting
-  1 October 2023, 2024, 2025 and 2026).
-- **Season flags.** A season is `complete` when its start is not cut by the start of the mapped history, `ended`
-  when it is over (its end is at or before the start of today) and `estimated` when its covered start lies before
-  the measured-since date of its service, by the rule of the estimated marks below.
-- **Finished seasons read once from the counters.** A finished season equals the sum of its days exactly. It is
-  computed as the running counter of each statistic at the end minus the counter at the start (the covered start,
-  where the history cuts the season), summed per side, so a history of many years costs a few small reads once,
-  not a long read of days at every update (see Update timing and caching). The first update after a season ends
-  reports it as ended with the whole season, no hour missed or counted twice.
-- **Daily and monthly series.** The last 31 days (today so far) and the last 24 calendar months (the current month
-  so far), each computed by the same rule. A day or month with an unknown efficiency has no point, not 0.
-- **Estimated marks.** When you give a measured-since date for a service or Overall, each daily or monthly point and
-  each period sensor whose covered start lies before the start of that date is marked as including estimated
-  history. The covered start is the start of the day, month or period, or the effective start where that cuts it.
-  Without a date nothing is marked. For example, with measurements since 13 November 2026 the point for November
-  2026 and all earlier points are estimated and December 2026 is not; but when the effective start is also
-  13 November 2026, the November 2026 point and year to date start on that day and are not estimated.
+  large number.
+- **Never a partial figure.** A figure is never computed from part of its period: a period that a read did not cover
+  is unknown, not 0.
+- **Unknown versus unavailable.** A sensor is unknown when every read it needs worked and there is still no figure.
+  It is unavailable while a statistics read that its value needs has failed. An automation that must react to both
+  has to test for `unavailable` as well as `unknown`.
+
+The full rules, the worked examples and diagrams are in [docs/calculation.md](docs/calculation.md).
 
 ## Development
 

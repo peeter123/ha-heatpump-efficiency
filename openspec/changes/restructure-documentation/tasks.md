@@ -31,13 +31,13 @@ The base for every comparison with the old README is the commit that adds these 
 
 ## 2. The calculation page
 
-- [ ] 2.1 Create `docs/calculation.md` from the README's Definitions section and the inventory lines marked
+- [x] 2.1 Create `docs/calculation.md` from the README's Definitions section and the inventory lines marked
   `calculation`, such as when a season sensor is unknown or keeps its figures. Sections: the efficiency as a ratio
   of energy changes; the 0.1 kWh rule; when a day starts; periods; the effective start; the end at the last common
   statistics; external statistics read hourly; unknown or unavailable; the defrost correction and its baseline;
   seasons; estimated marks. Keep every worked example with its numbers. Verify: every `calculation` line of the
   inventory is ticked, and each example's numbers equal the old README's.
-- [ ] 2.2 Draw diagrams 1 to 3 of design D3 in `docs/calculation.md`:
+- [x] 2.2 Draw diagrams 1 to 3 of design D3 in `docs/calculation.md`:
   - the periods as a gantt with the example dates of D3;
   - the figure, unknown or unavailable decision as a flowchart;
   - the states of a season sensor as a `stateDiagram-v2`.
@@ -45,11 +45,13 @@ The base for every comparison with the old README is the commit that adds these 
   Next to each diagram, name the functions it is drawn from. Verify: each diagram matches its functions in the
   code, as checked in the group's review, and renders in a local mermaid preview (an editor's Markdown preview or
   the Mermaid Live Editor). Record in this task whether the gantt is kept or replaced by a flowchart (D3).
-- [ ] 2.3 In the README, replace the Definitions section with "How it calculates": four bullets (the ratio of
+  Decision 2026-11-28: the gantt is kept. All three diagrams render with the Mermaid CLI 11.4.2. Month to date is
+  cut to 14 November 2026 too, as the code computes, so three of the four bars start on that day.
+- [x] 2.3 In the README, replace the Definitions section with "How it calculates": four bullets (the ratio of
   energy changes, the 0.1 kWh rule, never a partial figure, unknown versus unavailable) and a link to
   `docs/calculation.md`. Change the README's references to "Definitions" into links to the matching sections of
   `docs/calculation.md`. Verify: no README text says "under Definitions" or "in the definitions".
-- [ ] 2.4 Add the test of the scenario "Calculation diagrams" and add `docs/calculation.md` to the ASCII test.
+- [x] 2.4 Add the test of the scenario "Calculation diagrams" and add `docs/calculation.md` to the ASCII test.
   Verify: `python scripts/lint.py` exits 0.
 
 ## 3. The architecture page

@@ -111,8 +111,9 @@ diagram only shows what the text next to it also says, so the text stays complet
 
 Diagram 1 is a gantt with fixed example dates: an example "now" of 28 November 2026 at 10:20, and a history that
 starts on 13 November 2026 at 14:00. Its bars are today, month to date, year to date and rolling 12 months, with
-year to date and rolling 12 months cut to 14 November 2026. If the gantt does not read well on GitHub at phone
-width, it becomes a flowchart of start, effective start and end. The choice is recorded in tasks.md when made.
+month to date, year to date and rolling 12 months cut to 14 November 2026, the effective start. If the gantt does
+not read well on GitHub at phone width, it becomes a flowchart of start, effective start and end. The choice is
+recorded in tasks.md when made.
 
 Mermaid text stays ASCII, as the pages' ASCII test requires: `-->` arrows and plain labels.
 

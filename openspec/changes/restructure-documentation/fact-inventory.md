@@ -96,7 +96,7 @@ Destinations: `README#<section>`, `calculation`, `architecture`, `development`, 
 - [ ] Defrost error: may be mapped only once -> README#Setup
 - [ ] Defrost error: the defrost heat statistics of this section correct nothing -> README#Setup
 - [ ] A defrost statistic under an unconfigured service is fine when Overall is configured -> README#Setup
-- [ ] An external statistic has hourly values only, so its service is read hourly -> calculation
+- [x] An external statistic has hourly values only, so its service is read hourly -> README#Setup; calculation
 - [ ] Example mapping with generic names for Heating -> README#Setup
 
 ### Example: Ecoforest ecoGEO with the author's ESPHome firmware
@@ -151,11 +151,11 @@ Destinations: `README#<section>`, `calculation`, `architecture`, `development`, 
 
 - [ ] A season sensor shows a whole season: heating for Heating and Overall, cooling for Cooling -> README#Sensors
 - [ ] State: season so far while running, last finished season between seasons -> README#Sensors
-- [ ] Unknown before the first season began, when its efficiency is unknown, or without valid season dates -> calculation
-- [ ] Unavailable while a read that the shown season needs has failed -> calculation
-- [ ] No attributes when no season began, without valid dates, or while unavailable -> calculation
-- [ ] With a dead mapped statistic the sensor keeps its attributes; unread seasons show null, finished ones keep their figures -> calculation
-- [ ] A season that began with unknown efficiency keeps its attributes with null efficiency -> calculation
+- [x] Unknown before the first season began, when its efficiency is unknown, or without valid season dates -> calculation
+- [x] Unavailable while a read that the shown season needs has failed -> calculation
+- [x] No attributes when no season began, without valid dates, or while unavailable -> calculation
+- [x] With a dead mapped statistic the sensor keeps its attributes; unread seasons show null, finished ones keep their figures -> calculation
+- [x] A season that began with unknown efficiency keeps its attributes with null efficiency -> calculation
 - [ ] The state has 2 decimals, state class measurement and the BTU/Wh unit for Cooling -> README#Sensors
 - [ ] Season attribute season_end -> README#Sensors
 - [ ] Season attribute complete -> README#Sensors
@@ -261,53 +261,53 @@ Destinations: `README#<section>`, `calculation`, `architecture`, `development`, 
 
 ## Definitions
 
-- [ ] Efficiency is a ratio of energy changes; the worked example 180.0 kWh over 50.0 kWh is 3.60; several outputs are summed -> calculation
-- [ ] Not a time average; the example of 8.91 kWh over 2.86 kWh is 3.12 against a COP average of 4.0 -> calculation
-- [ ] The 0.1 kWh rule -> calculation
-- [ ] Periods in the Home Assistant time zone: starts, the rolling 12 months rule, the 29 February 2028 example, daylight saving -> calculation
-- [ ] When a day starts: the first whole UTC hour at or after local midnight, the Asia/Kolkata example, the missing midnight -> calculation
-- [ ] Period start limited to the mapped history, with the 13 November 14:00 example -> calculation
-- [ ] The sensor reports the effective start; a defrost statistic never limits it -> calculation
-- [ ] A limited period that has not begun is unknown until tomorrow; a new statistic with only 5-minute statistics is unknown until the next day -> calculation
-- [ ] The daily and monthly series are limited the same way; a defrost statistic with only 5-minute statistics does not make a service unknown -> calculation
-- [ ] After a backfill extends the history, periods are unknown until the older statistics are read -> calculation
-- [ ] Periods end at the last common statistics, with the 08:20 and 10:20 example -> calculation
-- [ ] No 5-minute statistics in the last 3 hours and none today, or ending before today: unknown -> calculation
-- [ ] Never a partial figure: unknown rather than 0 when a read did not cover the period or lagged -> calculation
-- [ ] A legitimate 0.00 is shown as 0.00 -> calculation
-- [ ] Every sensor is unavailable until the metadata has been read once; a later failed read keeps the metadata -> calculation
-- [ ] Unknown versus unavailable: when each applies -> calculation
-- [ ] Overall with hourly plus a 5-minute statistic is unavailable for periods using completed days or months while the 5-minute read fails -> calculation
-- [ ] Which reads a period sensor needs, and the effect of failed month, day or 5-minute reads -> calculation
-- [ ] Season sensor read needs; the boundary reads and kept earlier reads -> calculation
-- [ ] Every sensor of a service is unavailable until the metadata and the first hours were read once; later failures keep the last good values -> calculation
-- [ ] An unavailable sensor has no attributes; series attributes can miss points -> calculation
+- [x] Efficiency is a ratio of energy changes; the worked example 180.0 kWh over 50.0 kWh is 3.60; several outputs are summed -> calculation
+- [x] Not a time average; the example of 8.91 kWh over 2.86 kWh is 3.12 against a COP average of 4.0 -> calculation
+- [x] The 0.1 kWh rule -> calculation
+- [x] Periods in the Home Assistant time zone: starts, the rolling 12 months rule, the 29 February 2028 example, daylight saving -> calculation
+- [x] When a day starts: the first whole UTC hour at or after local midnight, the Asia/Kolkata example, the missing midnight -> calculation
+- [x] Period start limited to the mapped history, with the 13 November 14:00 example -> calculation
+- [x] The sensor reports the effective start; a defrost statistic never limits it -> calculation
+- [x] A limited period that has not begun is unknown until tomorrow; a new statistic with only 5-minute statistics is unknown until the next day -> calculation
+- [x] The daily and monthly series are limited the same way; a defrost statistic with only 5-minute statistics does not make a service unknown -> calculation
+- [x] After a backfill extends the history, periods are unknown until the older statistics are read -> calculation
+- [x] Periods end at the last common statistics, with the 08:20 and 10:20 example -> calculation
+- [x] No 5-minute statistics in the last 3 hours and none today, or ending before today: unknown -> calculation
+- [x] Never a partial figure: unknown rather than 0 when a read did not cover the period or lagged -> calculation
+- [x] A legitimate 0.00 is shown as 0.00 -> calculation
+- [x] Every sensor is unavailable until the metadata has been read once; a later failed read keeps the metadata -> calculation
+- [x] Unknown versus unavailable: when each applies -> calculation
+- [x] Overall with hourly plus a 5-minute statistic is unavailable for periods using completed days or months while the 5-minute read fails -> calculation
+- [x] Which reads a period sensor needs, and the effect of failed month, day or 5-minute reads -> calculation
+- [x] Season sensor read needs; the boundary reads and kept earlier reads -> calculation
+- [x] Every sensor of a service is unavailable until the metadata and the first hours were read once; later failures keep the last good values -> calculation
+- [x] An unavailable sensor has no attributes; series attributes can miss points -> calculation
 - [ ] Automations must test for unavailable as well as unknown -> README#Example automation
-- [ ] External statistics read hourly, with the 14:20 and 14:00 example -> calculation
-- [ ] The defrost correction: the formula, the 36.8 kWh example and the Overall example -> calculation
-- [ ] Cooling is never corrected; an unconfigured service's defrost statistic corrects only Overall; the same correction in series and seasons -> calculation
-- [ ] Defrost history never limits a period; the year to date example on 22 November 2026 -> calculation
-- [ ] The defrost baseline: counts from the end of the first hour, first sum as baseline, the 500.0 kWh example -> calculation
-- [ ] defrost_since and defrost_partial flags, with the 18 and 19 November example -> calculation
-- [ ] A finished season before the defrost statistic, and one that spans its start (the 520.0 kWh example) -> calculation
-- [ ] A defrost statistic with only 5-minute statistics counts as starting now; the day's figure can drop slightly -> calculation
-- [ ] A service read hourly has no defrost hourly statistics until compiled: unknown for at most about an hour -> calculation
-- [ ] Unknown, never a fallback: the corrected figure is unknown when the defrost energy is unknown -> calculation
-- [ ] The uncorrected efficiency stays available as an attribute where output and electricity are known -> calculation
-- [ ] Defrost statistics count as mapped statistics for the rules above; a corrected output of 0 or less is unknown -> calculation
-- [ ] The 0.1 kWh rule stays on electricity, with the 0.40 example -> calculation
-- [ ] Valid per day or longer; no hourly figure -> calculation
-- [ ] Seasons: from the start of the start day to the end of the end day, the default examples, crossing the new year, 28 February -> calculation
-- [ ] A season is a period: the 9000.0 over 2500.0 example, the history limit, the 14 November example, never partial -> calculation
-- [ ] A season with unknown efficiency keeps its place with a null efficiency -> calculation
-- [ ] The state between seasons, with the 15 January 2027 and 15 July 2027 examples -> calculation
-- [ ] Unknown before the first season began in the mapped history (the Cooling example) -> calculation
-- [ ] The history lists every season from the one containing the history start (the 2023 example) -> calculation
-- [ ] Season flags: complete, ended, estimated -> calculation
-- [ ] Finished seasons are read once from the counters, equal to the sum of its days -> calculation
-- [ ] The first update after a season ends reports it as ended with the whole season -> calculation
-- [ ] Daily and monthly series: the last 31 days and 24 months, no point for an unknown efficiency -> calculation
-- [ ] Estimated marks: measured-since, covered start, the November 2026 example -> calculation
+- [x] External statistics read hourly, with the 14:20 and 14:00 example -> calculation
+- [x] The defrost correction: the formula, the 36.8 kWh example and the Overall example -> calculation
+- [x] Cooling is never corrected; an unconfigured service's defrost statistic corrects only Overall; the same correction in series and seasons -> calculation
+- [x] Defrost history never limits a period; the year to date example on 22 November 2026 -> calculation
+- [x] The defrost baseline: counts from the end of the first hour, first sum as baseline, the 500.0 kWh example -> calculation
+- [x] defrost_since and defrost_partial flags, with the 18 and 19 November example -> calculation
+- [x] A finished season before the defrost statistic, and one that spans its start (the 520.0 kWh example) -> calculation
+- [x] A defrost statistic with only 5-minute statistics counts as starting now; the day's figure can drop slightly -> calculation
+- [x] A service read hourly has no defrost hourly statistics until compiled: unknown for at most about an hour -> calculation
+- [x] Unknown, never a fallback: the corrected figure is unknown when the defrost energy is unknown -> calculation
+- [x] The uncorrected efficiency stays available as an attribute where output and electricity are known -> calculation
+- [x] Defrost statistics count as mapped statistics for the rules above; a corrected output of 0 or less is unknown -> calculation
+- [x] The 0.1 kWh rule stays on electricity, with the 0.40 example -> calculation
+- [x] Valid per day or longer; no hourly figure -> calculation
+- [x] Seasons: from the start of the start day to the end of the end day, the default examples, crossing the new year, 28 February -> calculation
+- [x] A season is a period: the 9000.0 over 2500.0 example, the history limit, the 14 November example, never partial -> calculation
+- [x] A season with unknown efficiency keeps its place with a null efficiency -> calculation
+- [x] The state between seasons, with the 15 January 2027 and 15 July 2027 examples -> calculation
+- [x] Unknown before the first season began in the mapped history (the Cooling example) -> calculation
+- [x] The history lists every season from the one containing the history start (the 2023 example) -> calculation
+- [x] Season flags: complete, ended, estimated -> calculation
+- [x] Finished seasons are read once from the counters, equal to the sum of its days -> calculation
+- [x] The first update after a season ends reports it as ended with the whole season -> calculation
+- [x] Daily and monthly series: the last 31 days and 24 months, no point for an unknown efficiency -> calculation
+- [x] Estimated marks: measured-since, covered start, the November 2026 example -> calculation
 
 ## Development
 
