@@ -91,16 +91,20 @@ The base for every comparison with the old README is the commit that adds these 
 
 ## 4. The README as the user page
 
-- [ ] 4.1 Rewrite the remaining README sections by the writing rules, in this order: intro, Status, Use cases,
+- [x] 4.1 Rewrite the remaining README sections by the writing rules, in this order: intro, Status, Use cases,
   Supported heat pumps, Installation, Setup, Sensors, Example dashboard cards, Example automation, Removing the
   integration, Known limitations, Troubleshooting, Documentation, License. Keep the headings `## Setup`,
   `## Sensors` and `## Troubleshooting`, every bold form label, every repair issue title, the season defaults,
-  the cooling unit factor and every YAML block unchanged in content. Verify: the README is at most about 350
+  the cooling unit factor and every YAML block unchanged in content. Verify: the README is at most about 530
   lines, and every `README#...` line of the inventory is ticked.
-- [ ] 4.2 Add the `## Documentation` section: one line each for `docs/calculation.md`, `docs/architecture.md` and
+  Decision 2026-11-28 (owner): the target is about 530 lines, not 350. The README facts, the example cards and the
+  example automation stay in the README. A first rewrite at 591 lines got a tighter pass with denser prose, which
+  reached 526 lines. A further cut would move README facts to the docs pages, so the owner accepted that size.
+  Real facts the tighter pass dropped are restored, which brings the README to 539 lines.
+- [x] 4.2 Add the `## Documentation` section: one line each for `docs/calculation.md`, `docs/architecture.md` and
   `docs/development.md`, saying who the page is for. Verify: the three links resolve as relative paths from the
   repository root.
-- [ ] 4.3 Add the test of the scenario "README links the pages" (the links, the files exist, no mermaid block in
+- [x] 4.3 Add the test of the scenario "README links the pages" (the links, the files exist, no mermaid block in
   the README). Verify: `python scripts/lint.py` exits 0, and every line of `fact-inventory.md` is ticked or marked
   `dropped` with a reason.
 

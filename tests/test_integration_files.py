@@ -994,6 +994,16 @@ class TestDocs:
             text = (ROOT / page).read_text(encoding="utf-8")
             assert text.isascii(), page
 
+    def test_readme_links_the_pages(self):
+        """The README has a Documentation section that links the three pages, and no diagram."""
+        readme = (ROOT / "README.md").read_text(encoding="utf-8").replace("\r\n", "\n")
+        assert "\n## Documentation\n" in readme
+        section = readme.split("\n## Documentation\n", 1)[1].split("\n## ", 1)[0]
+        for page in ("calculation", "architecture", "development"):
+            assert f"](docs/{page}.md)" in section, page
+            assert (ROOT / "docs" / f"{page}.md").is_file(), page
+        assert "```mermaid" not in readme
+
     def test_calculation_page_has_diagrams_and_sections(self):
         """The calculation page has at least three mermaid blocks, one a state diagram, and its sections."""
         page = (

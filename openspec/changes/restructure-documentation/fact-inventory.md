@@ -8,78 +8,78 @@ Destinations: `README#<section>`, `calculation`, `architecture`, `development`, 
 
 ## Heat Pump Efficiency (intro)
 
-- [ ] Intro: what the integration shows, ratio of energy changes from long-term statistics, never a COP average -> README#Heat Pump Efficiency
-- [ ] Universal: the owner maps their own statistics per service and Overall in the setup UI -> README#Heat Pump Efficiency
-- [ ] Read-only: never imports, adjusts or clears statistics, never calls services, never controls a heat pump -> README#Heat Pump Efficiency
-- [ ] No cost: efficiency only, no cost entities -> README#Heat Pump Efficiency
-- [ ] Screenshot of the sensors per service on the device page -> README#Heat Pump Efficiency
-- [ ] Screenshot caption: the author's own installation as an example, names follow the entry name -> README#Heat Pump Efficiency
+- [x] Intro: what the integration shows, ratio of energy changes from long-term statistics, never a COP average -> README#Heat Pump Efficiency
+- [x] Universal: the owner maps their own statistics per service and Overall in the setup UI -> README#Heat Pump Efficiency
+- [x] Read-only: never imports, adjusts or clears statistics, never calls services, never controls a heat pump -> README#Heat Pump Efficiency
+- [x] No cost: efficiency only, no cost entities -> README#Heat Pump Efficiency
+- [x] Screenshot of the sensors per service on the device page -> README#Heat Pump Efficiency
+- [x] Screenshot caption: the author's own installation as an example, names follow the entry name -> README#Heat Pump Efficiency
 
 ## Status
 
-- [ ] Version 0.3.0, installable through the Marketplace from its GitHub link -> README#Status
-- [ ] Declares the Gold tier, with the record in quality_scale.yaml -> README#Status
+- [x] Version 0.3.0, installable through the Marketplace from its GitHub link -> README#Status
+- [x] Declares the Gold tier, with the record in quality_scale.yaml -> README#Status
 
 ## Use cases
 
-- [ ] Efficiency today, this month, this year and over 12 months, the way the meters count it -> README#Use cases
-- [ ] Efficiency per service and Overall separately; a cooling figure is not comparable with heating -> README#Use cases
-- [ ] Per day and per month in a chart, per season in a table -> README#Use cases
-- [ ] A measured seasonal factor next to the rated SCOP or SEER -> README#Use cases
-- [ ] The defrost correction when a defrost statistic exists -> README#Use cases
+- [x] Efficiency today, this month, this year and over 12 months, the way the meters count it -> README#Use cases
+- [x] Efficiency per service and Overall separately; a cooling figure is not comparable with heating -> README#Use cases
+- [x] Per day and per month in a chart, per season in a table -> README#Use cases
+- [x] A measured seasonal factor next to the rated SCOP or SEER -> README#Use cases
+- [x] The defrost correction when a defrost statistic exists -> README#Use cases
 
 ## Supported heat pumps
 
-- [ ] Any installation with energy statistics of heat delivered and electricity used, mapped by the owner -> README#Supported heat pumps
-- [ ] Not tied to a make or model, talks to no device, needs no cloud account -> README#Supported heat pumps
-- [ ] Statistics must be energy statistics with a running sum -> README#Supported heat pumps
-- [ ] No counters: not usable; power sensors can be integrated with the Integral helper -> README#Supported heat pumps
-- [ ] Pointer to the ecoGEO example mapping -> README#Supported heat pumps
+- [x] Any installation with energy statistics of heat delivered and electricity used, mapped by the owner -> README#Supported heat pumps
+- [x] Not tied to a make or model, talks to no device, needs no cloud account -> README#Supported heat pumps
+- [x] Statistics must be energy statistics with a running sum -> README#Supported heat pumps
+- [x] No counters: not usable; power sensors can be integrated with the Integral helper -> README#Supported heat pumps
+- [x] Pointer to the ecoGEO example mapping -> README#Supported heat pumps
 
 ## Installation
 
-- [ ] Requires Home Assistant 2026.11.0 or newer and the recorder -> README#Installation
-- [ ] Marketplace: add from link with the GitHub link, install, restart; HACS is the Marketplace -> README#Installation
-- [ ] Marketplace asks to connect GitHub first, and for the Type choose Integration -> README#Installation
-- [ ] Manual copy of the integration folder into custom_components, restart -> README#Installation
-- [ ] After the restart: add the integration and search for its name -> README#Installation
+- [x] Requires Home Assistant 2026.11.0 or newer and the recorder -> README#Installation
+- [x] Marketplace: add from link with the GitHub link, install, restart; HACS is the Marketplace -> README#Installation
+- [x] Marketplace asks to connect GitHub first, and for the Type choose Integration -> README#Installation
+- [x] Manual copy of the integration folder into custom_components, restart -> README#Installation
+- [x] After the restart: add the integration and search for its name -> README#Installation
 
 ## Setup
 
-- [ ] One entry per heat pump; the form has a name and five sections, Heating and Overall expanded, the others collapsed; no YAML -> README#Setup
-- [ ] Name field: becomes the entry and device name -> README#Setup
-- [ ] The four service sections share three fields; Cooling has a unit, Heating and Hot water a defrost field -> README#Setup
-- [ ] An empty service is not configured and gets no sensors; at least one section is needed; Overall may use a whole-unit meter -> README#Setup
-- [ ] Output energy statistics: heat delivered (Cooling: heat removed), several are added -> README#Setup
-- [ ] Electrical energy statistics: several are added, required together with output -> README#Setup
-- [ ] Measured since: optional, only marks estimated history, not kept on an unconfigured service -> README#Setup
-- [ ] Cooling efficiency unit: W/W default or BTU/Wh with the factor 3.412142, Overall stays W/W, W/W not stored -> README#Setup
-- [ ] Defrost heat statistics: optional, Heating and Hot water, several added, corrects the service and Overall -> README#Setup
-- [ ] Defrost field alone does not configure the service but corrects Overall -> README#Setup
-- [ ] Where to map defrost: one circuit by a setting -> README#Setup
-- [ ] Where to map defrost: reverse-cycle unit, split counters or one counter under the dominant service -> README#Setup
-- [ ] Where to map defrost: a water-side heat meter already subtracts it, leave empty -> README#Setup
-- [ ] A statistic may be mapped only once; duplicates are rejected -> README#Setup
+- [x] One entry per heat pump; the form has a name and five sections, Heating and Overall expanded, the others collapsed; no YAML -> README#Setup
+- [x] Name field: becomes the entry and device name -> README#Setup
+- [x] The four service sections share three fields; Cooling has a unit, Heating and Hot water a defrost field -> README#Setup
+- [x] An empty service is not configured and gets no sensors; at least one section is needed; Overall may use a whole-unit meter -> README#Setup
+- [x] Output energy statistics: heat delivered (Cooling: heat removed), several are added -> README#Setup
+- [x] Electrical energy statistics: several are added, required together with output -> README#Setup
+- [x] Measured since: optional, only marks estimated history, not kept on an unconfigured service -> README#Setup
+- [x] Cooling efficiency unit: W/W default or BTU/Wh with the factor 3.412142, Overall stays W/W, W/W not stored -> README#Setup
+- [x] Defrost heat statistics: optional, Heating and Hot water, several added, corrects the service and Overall -> README#Setup
+- [x] Defrost field alone does not configure the service but corrects Overall -> README#Setup
+- [x] Where to map defrost: one circuit by a setting -> README#Setup
+- [x] Where to map defrost: reverse-cycle unit, split counters or one counter under the dominant service -> README#Setup
+- [x] Where to map defrost: a water-side heat meter already subtracts it, leave empty -> README#Setup
+- [x] A statistic may be mapped only once; duplicates are rejected -> README#Setup
 - [x] Entries from earlier versions: the old defrost slot is moved once into the Heating field -> architecture
 - [x] Entries from earlier versions: check the moved statistic belongs under Heating -> README#Setup
 - [x] Entries from earlier versions: effect when Heating or Overall is not configured, and the error on the next save -> architecture
 - [x] Entries from earlier versions: a slot value that is also an output or electrical statistic is dropped -> architecture
 - [x] Entries from earlier versions: a stored price source is dropped once -> architecture
-- [ ] Season dates: a collapsed section with month and day for both seasons -> README#Setup
-- [ ] Season date labels: Heating season starts, month and day -> README#Setup
-- [ ] Season date labels: Heating season ends, month and day -> README#Setup
-- [ ] Season date labels: Cooling season starts, month and day -> README#Setup
-- [ ] Season date labels: Cooling season ends, month and day -> README#Setup
-- [ ] Dates recur yearly, both days belong to the season, a season may cross the new year -> README#Setup
-- [ ] Defaults from the latitude: northern 1 October to 30 April and 1 June to 30 September -> README#Setup
-- [ ] Defaults from the latitude: southern 1 April to 31 October and 1 December to 28 February -> README#Setup
-- [ ] An end on 28 February includes 29 February in a leap year -> README#Setup
-- [ ] Rejected dates: 29 February, a day that does not exist, equal start and end, empty fields -> README#Setup
+- [x] Season dates: a collapsed section with month and day for both seasons -> README#Setup
+- [x] Season date labels: Heating season starts, month and day -> README#Setup
+- [x] Season date labels: Heating season ends, month and day -> README#Setup
+- [x] Season date labels: Cooling season starts, month and day -> README#Setup
+- [x] Season date labels: Cooling season ends, month and day -> README#Setup
+- [x] Dates recur yearly, both days belong to the season, a season may cross the new year -> README#Setup
+- [x] Defaults from the latitude: northern 1 October to 30 April and 1 June to 30 September -> README#Setup
+- [x] Defaults from the latitude: southern 1 April to 31 October and 1 December to 28 February -> README#Setup
+- [x] An end on 28 February includes 29 February in a leap year -> README#Setup
+- [x] Rejected dates: 29 February, a day that does not exist, equal start and end, empty fields -> README#Setup
 - [x] Entries created before the season dates existed get the defaults once, mapping unchanged -> architecture
-- [ ] The defaults are stored; moving the home location does not move the seasons -> README#Setup
-- [ ] A second heat pump must use its own output statistics; the shared-output message -> README#Setup
-- [ ] Output shared between sections of one heat pump, and electrical or defrost statistics, do not count -> README#Setup
-- [ ] The shared-output check runs only when a heat pump is added, not in Configure -> README#Setup
+- [x] The defaults are stored; moving the home location does not move the seasons -> README#Setup
+- [x] A second heat pump must use its own output statistics; the shared-output message -> README#Setup
+- [x] Output shared between sections of one heat pump, and electrical or defrost statistics, do not count -> README#Setup
+- [x] The shared-output check runs only when a heat pump is added, not in Configure -> README#Setup
 
 ### Choosing statistics
 
@@ -101,67 +101,67 @@ Destinations: `README#<section>`, `calculation`, `architecture`, `development`, 
 
 ### Example: Ecoforest ecoGEO with the author's ESPHome firmware
 
-- [ ] The ecoGEO mapping is one real example; the firmware exposes total energy sensors -> README#Setup
-- [ ] Entity IDs are written as sensor.<device>_ placeholders -> README#Setup
-- [ ] Table: Heating, Hot water, Cooling and Overall output and electrical statistics -> README#Setup
-- [ ] The firmware backfills counters; the measured-since date is the date the counters started -> README#Setup
-- [ ] The Total Defrost Energy counter is the defrost statistic, mapped under Heating, counting since 18 November 2026 -> README#Setup
-- [ ] Periods that start earlier than the defrost counter are partly corrected and flagged -> README#Setup
+- [x] The ecoGEO mapping is one real example; the firmware exposes total energy sensors -> README#Setup
+- [x] Entity IDs are written as sensor.<device>_ placeholders -> README#Setup
+- [x] Table: Heating, Hot water, Cooling and Overall output and electrical statistics -> README#Setup
+- [x] The firmware backfills counters; the measured-since date is the date the counters started -> README#Setup
+- [x] The Total Defrost Energy counter is the defrost statistic, mapped under Heating, counting since 18 November 2026 -> README#Setup
+- [x] Periods that start earlier than the defrost counter are partly corrected and flagged -> README#Setup
 
 ### Changing the cooling unit
 
-- [ ] A confirmation step appears when Cooling sensors already have long-term statistics -> README#Setup
-- [ ] Home Assistant cannot convert the statistics; it reports a repair and offers a fix in the statistics tools -> README#Setup
-- [ ] Until fixed or reverted, Home Assistant stops compiling new statistics for the Cooling sensors -> README#Setup
-- [ ] The integration never changes statistics; its own Cooling figures follow the new unit at once -> README#Setup
-- [ ] Submit saves the new unit; closing the dialog keeps the old one; no step without Cooling statistics -> README#Setup
+- [x] A confirmation step appears when Cooling sensors already have long-term statistics -> README#Setup
+- [x] Home Assistant cannot convert the statistics; it reports a repair and offers a fix in the statistics tools -> README#Setup
+- [x] Until fixed or reverted, Home Assistant stops compiling new statistics for the Cooling sensors -> README#Setup
+- [x] The integration never changes statistics; its own Cooling figures follow the new unit at once -> README#Setup
+- [x] Submit saves the new unit; closing the dialog keeps the old one; no step without Cooling statistics -> README#Setup
 
 ### Changing the mapping later
 
-- [ ] Configure changes statistics, defrost, measured-since, season dates and unit with the same form -> README#Setup
-- [ ] The entry reloads on save; an emptied service loses its sensors -> README#Setup
-- [ ] Entity IDs belong to the service, so replacing a meter keeps them -> README#Setup
-- [ ] After mapping a new meter, periods start at its first day (the effective start rule) -> README#Setup
-- [ ] Mapping the old and the new meter together makes every period unknown once the old one stops -> README#Setup
+- [x] Configure changes statistics, defrost, measured-since, season dates and unit with the same form -> README#Setup
+- [x] The entry reloads on save; an emptied service loses its sensors -> README#Setup
+- [x] Entity IDs belong to the service, so replacing a meter keeps them -> README#Setup
+- [x] After mapping a new meter, periods start at its first day (the effective start rule) -> README#Setup
+- [x] Mapping the old and the new meter together makes every period unknown once the old one stops -> README#Setup
 
 ## Sensors
 
-- [ ] Four period sensors per service and Overall under one device; Heating, Cooling and Overall also have a season sensor -> README#Sensors
-- [ ] State: a ratio with 2 decimals, no unit except Cooling in BTU/Wh, state class measurement -> README#Sensors
-- [ ] Unknown when the period is unknown; unavailable while a needed read has failed -> README#Sensors
-- [ ] Cooling shows BTU/Wh when selected; other sensors have no unit and no device class -> README#Sensors
-- [ ] Icons per service: radiator, water-boiler, snowflake, heat-pump; changeable per entity -> README#Sensors
-- [ ] Default entity ID follows the device and sensor name, with an example -> README#Sensors
-- [ ] Unique ID format with service and period parts, and the season parts -> README#Sensors
-- [ ] Entity IDs and history survive mapping changes; removed services lose their sensors at the next load -> README#Sensors
-- [ ] Attributes: output_energy and electrical_energy in kWh with 3 decimals, also when unknown by the 0.1 kWh rule -> README#Sensors
-- [ ] Attribute output_energy is always the measured output -> README#Sensors
-- [ ] Attribute period_start: after the start limit, in the Home Assistant time zone -> README#Sensors
-- [ ] Attribute includes_estimated -> README#Sensors
-- [ ] Defrost attributes appear on Heating, Hot water and Overall (seasons too) when a defrost statistic is mapped -> README#Sensors
-- [ ] Attribute defrost_energy -> README#Sensors
-- [ ] Attribute efficiency_uncorrected -> README#Sensors
-- [ ] Attribute defrost_since, present only when the period starts before it -> README#Sensors
-- [ ] The state equals (output - defrost) / electricity; all three are recorded like output_energy -> README#Sensors
-- [ ] The today sensor has daily and the month to date sensor has monthly lists of points (31 days, 24 months) -> README#Sensors
-- [ ] Defrost adds defrost_partial to each point -> README#Sensors
-- [ ] daily and monthly are excluded from the recorder -> README#Sensors
+- [x] Four period sensors per service and Overall under one device; Heating, Cooling and Overall also have a season sensor -> README#Sensors
+- [x] State: a ratio with 2 decimals, no unit except Cooling in BTU/Wh, state class measurement -> README#Sensors
+- [x] Unknown when the period is unknown; unavailable while a needed read has failed -> README#Sensors
+- [x] Cooling shows BTU/Wh when selected; other sensors have no unit and no device class -> README#Sensors
+- [x] Icons per service: radiator, water-boiler, snowflake, heat-pump; changeable per entity -> README#Sensors
+- [x] Default entity ID follows the device and sensor name, with an example -> README#Sensors
+- [x] Unique ID format with service and period parts, and the season parts -> README#Sensors
+- [x] Entity IDs and history survive mapping changes; removed services lose their sensors at the next load -> README#Sensors
+- [x] Attributes: output_energy and electrical_energy in kWh with 3 decimals, also when unknown by the 0.1 kWh rule -> README#Sensors
+- [x] Attribute output_energy is always the measured output -> README#Sensors
+- [x] Attribute period_start: after the start limit, in the Home Assistant time zone -> README#Sensors
+- [x] Attribute includes_estimated -> README#Sensors
+- [x] Defrost attributes appear on Heating, Hot water and Overall (seasons too) when a defrost statistic is mapped -> README#Sensors
+- [x] Attribute defrost_energy -> README#Sensors
+- [x] Attribute efficiency_uncorrected -> README#Sensors
+- [x] Attribute defrost_since, present only when the period starts before it -> README#Sensors
+- [x] The state equals (output - defrost) / electricity; all three are recorded like output_energy -> README#Sensors
+- [x] The today sensor has daily and the month to date sensor has monthly lists of points (31 days, 24 months) -> README#Sensors
+- [x] Defrost adds defrost_partial to each point -> README#Sensors
+- [x] daily and monthly are excluded from the recorder -> README#Sensors
 
 ### Season sensors
 
-- [ ] A season sensor shows a whole season: heating for Heating and Overall, cooling for Cooling -> README#Sensors
-- [ ] State: season so far while running, last finished season between seasons -> README#Sensors
+- [x] A season sensor shows a whole season: heating for Heating and Overall, cooling for Cooling -> README#Sensors
+- [x] State: season so far while running, last finished season between seasons -> README#Sensors
 - [x] Unknown before the first season began, when its efficiency is unknown, or without valid season dates -> calculation
 - [x] Unavailable while a read that the shown season needs has failed -> calculation
 - [x] No attributes when no season began, without valid dates, or while unavailable -> calculation
 - [x] With a dead mapped statistic the sensor keeps its attributes; unread seasons show null, finished ones keep their figures -> calculation
 - [x] A season that began with unknown efficiency keeps its attributes with null efficiency -> calculation
-- [ ] The state has 2 decimals, state class measurement and the BTU/Wh unit for Cooling -> README#Sensors
-- [ ] Season attribute season_end -> README#Sensors
-- [ ] Season attribute complete -> README#Sensors
-- [ ] Season attribute ended -> README#Sensors
-- [ ] Season attribute seasons: the point fields and defrost fields, excluded from the recorder -> README#Sensors
-- [ ] Measured versus rated SCOP and SEER -> README#Sensors
+- [x] The state has 2 decimals, state class measurement and the BTU/Wh unit for Cooling -> README#Sensors
+- [x] Season attribute season_end -> README#Sensors
+- [x] Season attribute complete -> README#Sensors
+- [x] Season attribute ended -> README#Sensors
+- [x] Season attribute seasons: the point fields and defrost fields, excluded from the recorder -> README#Sensors
+- [x] Measured versus rated SCOP and SEER -> README#Sensors
 
 ### Update timing and caching
 
@@ -193,71 +193,71 @@ Destinations: `README#<section>`, `calculation`, `architecture`, `development`, 
 
 ### Example dashboard cards
 
-- [ ] Entity IDs in examples are placeholders; none of the examples use the mean statistic -> README#Example dashboard cards
-- [ ] Entities card YAML, one row per period -> README#Example dashboard cards
-- [ ] Per-day apexcharts-card chart YAML and its data_generator -> README#Example dashboard cards
-- [ ] Per-month apexcharts-card chart YAML -> README#Example dashboard cards
-- [ ] Per-season markdown card: description and YAML -> README#Example dashboard cards
-- [ ] The defrost_partial mark appears only with a defrost statistic; the card uses default(false) for strict mode -> README#Example dashboard cards
+- [x] Entity IDs in examples are placeholders; none of the examples use the mean statistic -> README#Example dashboard cards
+- [x] Entities card YAML, one row per period -> README#Example dashboard cards
+- [x] Per-day apexcharts-card chart YAML and its data_generator -> README#Example dashboard cards
+- [x] Per-month apexcharts-card chart YAML -> README#Example dashboard cards
+- [x] Per-season markdown card: description and YAML -> README#Example dashboard cards
+- [x] The defrost_partial mark appears only with a defrost statistic; the card uses default(false) for strict mode -> README#Example dashboard cards
 
 ### Example automation
 
-- [ ] Automation YAML: a persistent notification when month to date Heating falls below 3; the real entity ID is found under Settings, Devices & services, in the entry's device -> README#Example automation
-- [ ] The numeric_state trigger does not fire for unknown or unavailable -> README#Example automation
+- [x] Automation YAML: a persistent notification when month to date Heating falls below 3; the real entity ID is found under Settings, Devices & services, in the entry's device -> README#Example automation
+- [x] The numeric_state trigger does not fire for unknown or unavailable -> README#Example automation
 
 ## Removing the integration
 
-- [ ] Step 1: delete the entries in Settings; the last deletion offers an uninstall from the Marketplace -> README#Removing the integration
-- [ ] Step 2: remove the files, depending on how you installed it -> README#Removing the integration
-- [ ] Marketplace: uninstall in the repository menu; with an entry still set up it offers Delete and uninstall -> README#Removing the integration
-- [ ] Manual copy: delete the integration folder -> README#Removing the integration
-- [ ] Step 3: restart, also after a Marketplace uninstall -> README#Removing the integration
-- [ ] Long-term statistics of the removed sensors stay; how to delete them in the statistics tools -> README#Removing the integration
-- [ ] The statistics you mapped are not touched -> README#Removing the integration
+- [x] Step 1: delete the entries in Settings; the last deletion offers an uninstall from the Marketplace -> README#Removing the integration
+- [x] Step 2: remove the files, depending on how you installed it -> README#Removing the integration
+- [x] Marketplace: uninstall in the repository menu; with an entry still set up it offers Delete and uninstall -> README#Removing the integration
+- [x] Manual copy: delete the integration folder -> README#Removing the integration
+- [x] Step 3: restart, also after a Marketplace uninstall -> README#Removing the integration
+- [x] Long-term statistics of the removed sensors stay; how to delete them in the statistics tools -> README#Removing the integration
+- [x] The statistics you mapped are not touched -> README#Removing the integration
 
 ## Known limitations
 
-- [ ] Delay of about 5 minutes -> README#Known limitations
-- [ ] External statistics are read hourly, at most 2 hours behind -> README#Known limitations
-- [ ] No cost figures -> README#Known limitations
-- [ ] Only as good as the mapped counters -> README#Known limitations
-- [ ] Short periods: the defrost correction is meant for a day or longer -> README#Known limitations
-- [ ] Measured, not rated -> README#Known limitations
-- [ ] Cooling unit change effect on Home Assistant statistics -> README#Known limitations
+- [x] Delay of about 5 minutes -> README#Known limitations
+- [x] External statistics are read hourly, at most 2 hours behind -> README#Known limitations
+- [x] No cost figures -> README#Known limitations
+- [x] Only as good as the mapped counters -> README#Known limitations
+- [x] Short periods: the defrost correction is meant for a day or longer -> README#Known limitations
+- [x] Measured, not rated -> README#Known limitations
+- [x] Cooling unit change effect on Home Assistant statistics -> README#Known limitations
 
 ## Troubleshooting
 
 ### Repair issues
 
-- [ ] One repair issue per heat pump and statistic, checked every update, found under Repairs, cleared by itself -> README#Troubleshooting
-- [ ] Issues cannot be fixed from Repairs; every mapped statistic of a configured service is checked; a defrost statistic that corrects nothing is not -> README#Troubleshooting
-- [ ] Issue: Statistic missing, and the sensors are unknown, not unavailable -> README#Troubleshooting
-- [ ] Issue: Statistic is not an energy statistic, with the Home Assistant unit-change behaviour -> README#Troubleshooting
-- [ ] Issue: Statistic has no running sum -> README#Troubleshooting
-- [ ] Issue: Statistic stopped updating, after 2 hours, with the effect on periods -> README#Troubleshooting
-- [ ] Issue: Statistic has no recent statistics -> README#Troubleshooting
-- [ ] The order of the checks: missing, not energy, no running sum, stopped -> README#Troubleshooting
-- [ ] The metadata is read every update; no issue before the first metadata read; a failed read is not reported as stopped -> README#Troubleshooting
+- [x] One repair issue per heat pump and statistic, checked every update, found under Repairs, cleared by itself -> README#Troubleshooting
+- [x] Issues cannot be fixed from Repairs; every mapped statistic of a configured service is checked; a defrost statistic that corrects nothing is not -> README#Troubleshooting
+- [x] Issue: Statistic missing, and the sensors are unknown, not unavailable -> README#Troubleshooting
+- [x] Issue: Statistic is not an energy statistic, with the Home Assistant unit-change behaviour -> README#Troubleshooting
+- [x] Issue: Statistic has no running sum -> README#Troubleshooting
+- [x] Issue: Statistic stopped updating, after 2 hours, with the effect on periods -> README#Troubleshooting
+- [x] Issue: Statistic has no recent statistics -> README#Troubleshooting
+- [x] The order of the checks: missing, not energy, no running sum, stopped -> README#Troubleshooting
+- [x] The metadata is read every update; no issue before the first metadata read; a failed read is not reported as stopped -> README#Troubleshooting
 
 ### External statistics must be at most 2 hours behind
 
-- [ ] An external statistic must be at most 2 hours behind or it raises Statistic stopped updating, with the effect on periods and points -> README#Troubleshooting
+- [x] An external statistic must be at most 2 hours behind or it raises Statistic stopped updating, with the effect on periods and points -> README#Troubleshooting
 
 ### A statistic restarts at 0
 
-- [ ] After a reset to 0 and a gap, the first change equals the whole running sum; repair with the statistics tools -> README#Troubleshooting
+- [x] After a reset to 0 and a gap, the first change equals the whole running sum; repair with the statistics tools -> README#Troubleshooting
 
 ### Sensors are unavailable
 
-- [ ] A sensor is unavailable while a needed read has failed; others stay available -> README#Troubleshooting
-- [ ] Each failure is logged once at info level, and once when it works again, with example lines -> README#Troubleshooting
-- [ ] The read names: month, day, hour, 5minute, metadata, first_hours, boundaries -> README#Troubleshooting
-- [ ] Logger configuration YAML to see the info lines -> README#Troubleshooting
-- [ ] Sensors return at the first update where the read succeeds; the diagnostics show the last error -> README#Troubleshooting
+- [x] A sensor is unavailable while a needed read has failed; others stay available -> README#Troubleshooting
+- [x] Each failure is logged once at info level, and once when it works again, with example lines -> README#Troubleshooting
+- [x] The read names: month, day, hour, 5minute, metadata, first_hours, boundaries -> README#Troubleshooting
+- [x] Logger configuration YAML to see the info lines -> README#Troubleshooting
+- [x] Sensors return at the first update where the read succeeds; the diagnostics show the last error -> README#Troubleshooting
 
 ### Diagnostics
 
-- [ ] How to download diagnostics and what they hold; nothing is redacted; attach when reporting -> README#Troubleshooting
+- [x] How to download diagnostics and what they hold; nothing is redacted; attach when reporting -> README#Troubleshooting
 
 ## Definitions
 
@@ -282,7 +282,7 @@ Destinations: `README#<section>`, `calculation`, `architecture`, `development`, 
 - [x] Season sensor read needs; the boundary reads and kept earlier reads -> calculation
 - [x] Every sensor of a service is unavailable until the metadata and the first hours were read once; later failures keep the last good values -> calculation
 - [x] An unavailable sensor has no attributes; series attributes can miss points -> calculation
-- [ ] Automations must test for unavailable as well as unknown -> README#Example automation
+- [x] Automations must test for unavailable as well as unknown -> README#Example automation
 - [x] External statistics read hourly, with the 14:20 and 14:00 example -> calculation
 - [x] The defrost correction: the formula, the 36.8 kWh example and the Overall example -> calculation
 - [x] Cooling is never corrected; an unconfigured service's defrost statistic corrects only Overall; the same correction in series and seasons -> calculation
@@ -329,4 +329,4 @@ Destinations: `README#<section>`, `calculation`, `architecture`, `development`, 
 
 ## License
 
-- [ ] MIT, see LICENSE -> README#License
+- [x] MIT, see LICENSE -> README#License
