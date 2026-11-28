@@ -73,7 +73,7 @@ electrical statistics of that service or Overall. This is the effective start.
 - When a backfill later extends the history, the periods are unknown until the older statistics have been read.
   Then they start at their usual start.
 
-Diagram 1 shows the periods for an example. Now is 28 November 2026 at 10:20, and the mapped history starts on
+The periods diagram shows the periods for an example. Now is 28 November 2026 at 10:20, and the mapped history starts on
 13 November 2026 at 14:00. The effective start is 14 November 2026 00:00, and every period starts at the later of its
 natural start and the effective start.
 
@@ -168,8 +168,8 @@ The series attributes `daily` and `monthly` of an available sensor can miss the 
 fails, because availability follows the sensor's own value only. An automation that must also react to an unavailable
 sensor has to test for `unavailable` as well as `unknown`.
 
-Diagram 2 shows the decision for one period sensor, in the order the code applies it. A failed read wins over every
-unknown reason. It is drawn from these functions:
+The decision flowchart shows the decision for one period sensor, in the order the code applies it. A failed read wins
+over every unknown reason. It is drawn from these functions:
 
 - `engine.compute` holds the metadata and first-hours gate.
 - `engine.service_read_failed`, `engine.failed_sources` and `engine.ranges_read_failed` give the unavailable cases.
@@ -313,7 +313,7 @@ The Heating, Overall and Cooling season sensors show the season figure by these 
 - With a dead mapped statistic (no current rows), the sensor keeps its attributes and `seasons`. Seasons not yet read
   show null figures. Finished seasons read earlier keep their figures until the entry is reloaded.
 
-Diagram 3 shows these states.
+The season sensor state diagram shows these states.
 
 - At the first update the sensor goes straight to running or between seasons when the mapped history already holds a
   season. It starts as unknown before the first season otherwise.
@@ -321,7 +321,7 @@ Diagram 3 shows these states.
   that has not begun needs no other read, so it never becomes unavailable for a failed read of its own.
 - A running or finished season becomes unavailable when a read it needs fails.
 
-Diagram 3 is drawn from these functions:
+The season sensor state diagram is drawn from these functions:
 
 - `seasons.seasons_since` decides which seasons exist and whether the last one has ended.
 - `seasons.season_points` builds the points of `seasons`.
@@ -362,11 +362,12 @@ which the diagram does not draw.
 
 ### Finished seasons are read once from the counters
 
-A finished season equals the sum of its days exactly. It is computed as the running counter of each statistic at the
-end minus the counter at the start (the covered start, where the history cuts the season), summed per side. A history
-of many years therefore costs a few small reads once, not a long read of days at every update. The first update after
-a season ends reports it as ended with the whole season, with no hour missed or counted twice. The cache and the
-schedule of these reads are in [Update timing and caching](../README.md#update-timing-and-caching).
+A finished season equals the sum of its days exactly. It is computed as the running counter of each statistic at the end
+minus the counter at the start (the covered start, where the history cuts the season), summed per side. A history of
+many years therefore costs a few small reads once, not a long read of days at every update. The first update after a
+season ends reports it as ended with the whole season, with no hour missed or counted twice. The read and its cache are
+in [Boundary reads of finished seasons](architecture.md#boundary-reads-of-finished-seasons) and [The
+cache](architecture.md#the-cache).
 
 ## Estimated marks
 

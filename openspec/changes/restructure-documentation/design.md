@@ -21,9 +21,9 @@ repository page).
 The code that the diagrams describe:
 
 - The glue modules import Home Assistant: `__init__.py`, `config_flow.py`, `coordinator.py`, `sensor.py`,
-  `issues.py`, `diagnostics.py`.
-- The pure modules use the standard library only: `const.py`, `validation.py`, `efficiency.py`, `seasons.py`,
-  `engine.py`, `sensor_model.py`, `repairs_model.py`.
+  `issues.py`, `diagnostics.py`, and `const.py` (for `homeassistant.const.Platform`; no pure module imports it).
+- The pure modules use the standard library only: `validation.py`, `efficiency.py`, `seasons.py`, `engine.py`,
+  `sensor_model.py`, `repairs_model.py`.
 - `__init__.py` `async_setup_entry` registers `coordinator.async_refresh_at` with `async_track_utc_time_change`,
   every 5 minutes at second 30 (ha-core: `helpers/event.py` `async_track_utc_time_change`).
 - `engine.async_update` runs one update in this order:

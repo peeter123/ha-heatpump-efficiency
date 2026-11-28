@@ -96,15 +96,10 @@ Home Assistant needs no YAML.
     - A statistic may be mapped only once: the same one in both sections, or one that is also an output or
       electrical statistic, is rejected.
     - **Entries from earlier versions:** an entry created while a separate slot held a defrost heat statistic gets
-      that statistic moved once into this field of the Heating section, when it is first loaded by a version that
-      has the field; every other mapped value stays as it is. The Heating figures are then corrected as soon as the entry
-      loads, so check that the statistic belongs under Heating and move it to Hot water in Configure if not. If
-      Heating is not configured, the moved statistic corrects only Overall; if neither Heating nor Overall is
-      configured it corrects nothing, and Configure shows the "the defrost heat statistics of this section correct
-      nothing" error on the next save. A slot value that is also an output or electrical statistic of the entry is
-      dropped instead of moved, since it would subtract a statistic that service already counts. A price source
-      stored by an earlier version, which nothing ever used, is dropped once when the entry is first loaded by
-      this version.
+      that statistic moved once into this field of the Heating section. The Heating figures are then corrected as soon
+      as the entry loads, so check that the moved statistic belongs under Heating, and move it to Hot water in
+      Configure if not. Every case, including the dropped price source, is in [Entries from earlier
+      versions](docs/architecture.md#config-entry-versions-and-migrations).
 - **Season dates:** a collapsed section (it expands only when it has an error) with the first and the last day of
   the heating season and of the cooling season. Each date is a month (a dropdown) and a day (1 to 31):
   - **Heating season starts: month** and **Heating season starts: day**
@@ -119,9 +114,9 @@ Home Assistant needs no YAML.
   the heating season is 1 April to 31 October and the cooling season 1 December to 28 February. An end on 28
   February includes 29 February in a leap year. 29 February itself is not allowed, a day that does not exist
   in its month (such as 31 April) is rejected, and the start and the end of a season must differ; all four dates must be filled in (an empty month or day is an error); the form
-  shows an error on the section and stores nothing. An entry created before the season dates existed gets the
-  defaults for the latitude once, when it is first loaded by a version that has them; its mapping does not
-  change. The defaults are stored, so moving the home location later does not move the seasons.
+  shows an error on the section and stores nothing. The defaults are stored, so moving the home location later
+  does not move the seasons. An entry created before the season dates existed gets the defaults once; see
+  [Entries from earlier versions](docs/architecture.md#config-entry-versions-and-migrations).
 
 A second heat pump must use its own output statistics. When an output statistic you choose, in any section
 including Overall, is already an output statistic of another entry of the integration, the setup ends with the
@@ -140,17 +135,18 @@ imported by another integration (for example a utility meter import). A chosen s
 - be an energy statistic (kWh, Wh, MWh and so on; a power statistic in W is rejected), and
 - have a running sum (a statistic with only a mean is rejected).
 
-The form is shown again with an error on each section that has a problem. A section shows only its first
-problem, in this order: a statistic that does not exist, a statistic that is not an energy statistic, a statistic
-without a running sum, electricity missing, output missing, a defrost statistic mapped twice, a defrost statistic
-that corrects nothing. A defrost-only section gets neither the electricity nor the output error. The message names the failing statistics, grouped by section (for example `heating: sensor.a; cooling: sensor.b`), and fixing
-one problem may reveal the next. A form with nothing mapped asks for at least one service; a defrost statistic
-alone maps nothing. The two defrost errors are shown on the section of the defrost field:
-**a defrost heat statistic may be mapped only once** (the same statistic in Heating and Hot water, or also chosen
-as an output or electrical statistic; the message names it) and **the defrost heat statistics of this section
-correct nothing** (the service is not configured and Overall is not either). Mapping a defrost statistic under a
-service that is not configured is fine when Overall is configured, because Overall subtracts it. An external statistic has only hourly values, so its service is read hourly (see
-[External statistics read hourly](docs/calculation.md#external-statistics-read-hourly)).
+The form is shown again with an error on each section that has a problem. A section shows only its first problem, in
+this order: a statistic that does not exist, a statistic that is not an energy statistic, a statistic without a running
+sum, electricity missing, output missing, a defrost statistic mapped twice, a defrost statistic that corrects nothing
+(as a [flowchart](docs/architecture.md#setup-validation-order)). A defrost-only section gets neither the electricity nor
+the output error. The message names the failing statistics, grouped by section (for example `heating: sensor.a; cooling:
+sensor.b`), and fixing one problem may reveal the next. A form with nothing mapped asks for at least one service; a
+defrost statistic alone maps nothing. The two defrost errors are shown on the section of the defrost field: **a defrost
+heat statistic may be mapped only once** (the same statistic in Heating and Hot water, or also chosen as an output or
+electrical statistic; the message names it) and **the defrost heat statistics of this section correct nothing** (the
+service is not configured and Overall is not either). Mapping a defrost statistic under a service that is not configured
+is fine when Overall is configured, because Overall subtracts it. An external statistic has only hourly values, so its
+service is read hourly (see [External statistics read hourly](docs/calculation.md#external-statistics-read-hourly)).
 
 An example mapping uses generic names such as `sensor.heat_pump_heat_energy` (output) and
 `sensor.heat_pump_electric_energy` (electricity) for Heating.
@@ -287,48 +283,22 @@ figure is in the Cooling unit of the setup.
 
 ### Update timing and caching
 
-The sensors update every 5 minutes at second 30 (for example 12:05:30), 20 seconds after Home Assistant has
-compiled the 5-minute statistics, and once when the integration loads or reloads. Each update reads today's
-5-minute statistics, so a value is at most about one 5-minute period old. Every period of a service or Overall
-ends at the last statistics that all its mapped statistics have (see [The end at the last common statistics](docs/calculation.md#the-end-at-the-last-common-statistics)). A service or Overall that uses an external statistic is read from hourly statistics instead and ends at
-its last hourly statistic.
-
-Completed history is cached. Completed months are read when the integration loads and then once per month, and
-completed days and the first statistics hour of each mapped statistic (with a defrost statistic's baseline) once
-per day (at the first update after the day starts). The statistics metadata (which statistics exist, their units, whether they are external) is read at
-every update; Home Assistant usually serves it from memory. A read is made again earlier when the window it needs
-is no longer inside the cached one (the history of a statistic starts earlier), when its last read failed, or when
-it did not cover every mapped statistic yet (a lagging statistic); such a retry happens at every update until it
-succeeds. A failed read never breaks the integration: the sensors whose value needs it are unavailable until it
-succeeds (see [Unknown or unavailable](docs/calculation.md#unknown-or-unavailable)), every other sensor keeps its figure, and the failure
-is logged once at info level (see "Sensors are unavailable" under Troubleshooting).
-
-Finished seasons are not summed from days. Each is computed from the running counters of its statistics at the
-season's two boundaries (see [Finished seasons are read once](docs/calculation.md#finished-seasons-are-read-once-from-the-counters)). A boundary is read when the integration loads or when
-its season has just ended, once more at the first update of the following day, and again when a mapped
-statistic's first statistics hour moves. A failed read is tried again at the next update. A read made before a
-statistic had statistics up to the boundary is tried again at the first update at which it has. A boundary whose
-statistic had no hourly statistics in the 31 days before it is not read again: that season stays unknown until
-the first statistics hour moves or the entry is reloaded. A missing reading only makes the seasons that need the
-boundary unknown. A failed boundary read makes the season sensor unavailable while the shown season needs that
-boundary and no earlier read of it is kept; when the read of the following day fails, the figure read before is
-kept and the sensor stays available. While the read of the recent statistics fails, a boundary is not read when one of the statistics it needs takes its
-last statistics time from that read (the `5minute` read for recorder statistics, the `hour` read for external ones;
-the readings need the last statistics times), and the boundary counts as a failed read, so kept readings stay and a boundary never read is unavailable;
-it is read at the first update at which that read works again. Ten updates in a
-day therefore read no finished season more than once. The season that is running is summed from the same cached
-months, days and today's statistics as year to date.
+The sensors update every 5 minutes at second 30, for example at 12:05:30, and once when the integration loads or
+reloads. Each update reads today's 5-minute statistics, so a value is at most about one 5-minute period old, and
+completed history is cached between updates. A failed read never breaks the integration. The sensors whose value needs
+it are unavailable until it succeeds (see [Unknown or unavailable](docs/calculation.md#unknown-or-unavailable)), every
+other sensor keeps its figure, and the failure is logged once at info level (see "Sensors are unavailable" under
+Troubleshooting). The schedule, the cache and the reads of finished seasons are in
+[The read schedule](docs/architecture.md#the-read-schedule).
 
 ### After a statistics backfill
 
-When you import or repair older statistics, the first statistics hour of a mapped statistic moves earlier. The
-daily refresh at the first update after midnight notices that by itself. To see the change at once, reload the
-entry: Settings, Devices & services, the heat pump entry, the menu, Reload. Reloading keeps nothing cached, so
-everything is read again. A backfill that rewrites the counters without moving a statistic's first statistics
-hour is not noticed by the cached finished seasons: reload the entry after it so they are read again. The
-same goes for a backfill that changes the first sum of a defrost statistic without moving its first hour: its
-baseline is read again at the daily refresh, but finished seasons keep their cached readings until the entry is
-reloaded.
+When you import or repair older statistics, the daily refresh at the first update after midnight notices a moved first
+statistics hour by itself. To see the change at once, reload the entry: Settings, Devices & services, the heat pump
+entry, the menu, Reload. Reloading keeps nothing cached, so everything is read again. Reload the entry after a backfill
+that rewrites the counters without moving a first statistics hour, and after one that changes the first sum of a defrost
+statistic without moving its first hour, because cached finished seasons do not notice either. What the cache keeps is
+in [After a statistics backfill](docs/architecture.md#after-a-statistics-backfill).
 
 ### Example dashboard cards
 

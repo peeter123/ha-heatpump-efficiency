@@ -832,6 +832,14 @@ class TestIcons:
             assert not re.search(r"def icon\b", text), path.name
 
 
+DOC_PAGES = (
+    "README.md",
+    "docs/calculation.md",
+    "docs/architecture.md",
+    "docs/development.md",
+)
+
+
 class TestReadme:
     """The README against the code and the translations."""
 
@@ -879,9 +887,14 @@ class TestReadme:
         assert (
             "Defrost heat statistic:" not in setup
         )  # the superseded planned slot text
-        assert "two optional slots" not in setup
-        assert "Planned (not used yet)" not in readme  # the removed section
-        assert "**Price source:**" not in readme
+        architecture = (ROOT / "docs" / "architecture.md").read_text(encoding="utf-8")
+        for phrase in ("moved once", "Entries from earlier versions"):
+            assert phrase in architecture, phrase  # the migration of the planned slot
+        for page in DOC_PAGES:
+            text = (ROOT / page).read_text(encoding="utf-8")
+            assert "two optional slots" not in text, page
+            assert "Planned (not used yet)" not in text, page  # the removed section
+            assert "**Price source:**" not in text, page
         assert "Entries from earlier versions" in setup
         assert "Cost is not part of the integration" in readme
         assert (
@@ -977,8 +990,7 @@ class TestDocs:
 
     def test_pages_are_ascii(self):
         """The README and the pages under docs/ are plain ASCII."""
-        pages = ["README.md", "docs/calculation.md", "docs/development.md"]
-        for page in pages:
+        for page in DOC_PAGES:
             text = (ROOT / page).read_text(encoding="utf-8")
             assert text.isascii(), page
 
@@ -1000,3 +1012,18 @@ class TestDocs:
             "seasons",
         ):
             assert any(topic in heading.lower() for heading in headings), topic
+
+    def test_architecture_page_has_diagrams_and_names_every_module(self):
+        """The architecture page has at least four mermaid blocks, one a sequence diagram, and names every module."""
+        page = (
+            (ROOT / "docs" / "architecture.md")
+            .read_text(encoding="utf-8")
+            .replace("\r\n", "\n")
+        )
+        blocks = re.findall(r"```mermaid\n(.*?)```", page, re.DOTALL)
+        assert len(blocks) >= 4
+        assert any(block.lstrip().startswith("sequenceDiagram") for block in blocks)
+        modules = sorted(path.name for path in PACKAGE.glob("*.py"))
+        assert modules
+        for module in modules:
+            assert f"`{module}`" in page, module

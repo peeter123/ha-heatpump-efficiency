@@ -56,7 +56,7 @@ The base for every comparison with the old README is the commit that adds these 
 
 ## 3. The architecture page
 
-- [ ] 3.1 Create `docs/architecture.md` from the inventory lines marked `architecture`:
+- [x] 3.1 Create `docs/architecture.md` from the inventory lines marked `architecture`:
   - the read schedule and cache (from "Update timing and caching");
   - what a backfill does to the cache;
   - the boundary reads of finished seasons;
@@ -66,7 +66,7 @@ The base for every comparison with the old README is the commit that adds these 
 
   Add a module table that names every Python module of `custom_components/heatpump_efficiency/`, marks it glue or
   pure, and says in one line what it does. Verify: every `architecture` line of the inventory is ticked.
-- [ ] 3.2 Draw diagrams 4 to 7 of design D3 in `docs/architecture.md`:
+- [x] 3.2 Draw diagrams 4 to 7 of design D3 in `docs/architecture.md`:
   - the pure core and thin glue as a flowchart of the imports;
   - the data flow;
   - one update as a `sequenceDiagram`;
@@ -75,7 +75,7 @@ The base for every comparison with the old README is the commit that adds these 
   Next to each diagram, name the functions it is drawn from. Verify: the module graph's arrows equal the package's
   `from .` imports, the sequence follows `engine.async_update` and `coordinator._async_update_data`, the validation
   order equals `validation.ERROR_PRIORITY`, and each diagram renders in a local mermaid preview.
-- [ ] 3.3 In the README:
+- [x] 3.3 In the README:
   - Setup keeps one sentence on entries from earlier versions, with a link to the architecture section.
   - "Update timing and caching" becomes one paragraph: every 5 minutes at second 30, at most about one 5-minute
     period old, completed history cached. It links the read schedule.
@@ -84,7 +84,7 @@ The base for every comparison with the old README is the commit that adds these 
 
   Verify: the Setup section still contains "Entries from earlier versions" as a link text or sentence, and every
   inventory line of these sections is ticked.
-- [ ] 3.4 Update `tests/test_integration_files.py` (design D4): `test_defrost_setup_is_documented` reads "moved
+- [x] 3.4 Update `tests/test_integration_files.py` (design D4): `test_defrost_setup_is_documented` reads "moved
   once" from `docs/architecture.md`, and its checks for superseded text run over all four pages. Add the test of
   the scenario "Architecture diagrams", and add `docs/architecture.md` to the ASCII test. Verify: `python
   scripts/lint.py` exits 0.

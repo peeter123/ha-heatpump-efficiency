@@ -60,11 +60,11 @@ Destinations: `README#<section>`, `calculation`, `architecture`, `development`, 
 - [ ] Where to map defrost: reverse-cycle unit, split counters or one counter under the dominant service -> README#Setup
 - [ ] Where to map defrost: a water-side heat meter already subtracts it, leave empty -> README#Setup
 - [ ] A statistic may be mapped only once; duplicates are rejected -> README#Setup
-- [ ] Entries from earlier versions: the old defrost slot is moved once into the Heating field -> architecture
-- [ ] Entries from earlier versions: check the moved statistic belongs under Heating -> README#Setup
-- [ ] Entries from earlier versions: effect when Heating or Overall is not configured, and the error on the next save -> architecture
-- [ ] Entries from earlier versions: a slot value that is also an output or electrical statistic is dropped -> architecture
-- [ ] Entries from earlier versions: a stored price source is dropped once -> architecture
+- [x] Entries from earlier versions: the old defrost slot is moved once into the Heating field -> architecture
+- [x] Entries from earlier versions: check the moved statistic belongs under Heating -> README#Setup
+- [x] Entries from earlier versions: effect when Heating or Overall is not configured, and the error on the next save -> architecture
+- [x] Entries from earlier versions: a slot value that is also an output or electrical statistic is dropped -> architecture
+- [x] Entries from earlier versions: a stored price source is dropped once -> architecture
 - [ ] Season dates: a collapsed section with month and day for both seasons -> README#Setup
 - [ ] Season date labels: Heating season starts, month and day -> README#Setup
 - [ ] Season date labels: Heating season ends, month and day -> README#Setup
@@ -75,7 +75,7 @@ Destinations: `README#<section>`, `calculation`, `architecture`, `development`, 
 - [ ] Defaults from the latitude: southern 1 April to 31 October and 1 December to 28 February -> README#Setup
 - [ ] An end on 28 February includes 29 February in a leap year -> README#Setup
 - [ ] Rejected dates: 29 February, a day that does not exist, equal start and end, empty fields -> README#Setup
-- [ ] Entries created before the season dates existed get the defaults once, mapping unchanged -> architecture
+- [x] Entries created before the season dates existed get the defaults once, mapping unchanged -> architecture
 - [ ] The defaults are stored; moving the home location does not move the seasons -> README#Setup
 - [ ] A second heat pump must use its own output statistics; the shared-output message -> README#Setup
 - [ ] Output shared between sections of one heat pump, and electrical or defrost statistics, do not count -> README#Setup
@@ -83,21 +83,21 @@ Destinations: `README#<section>`, `calculation`, `architecture`, `development`, 
 
 ### Choosing statistics
 
-- [ ] Choose statistics, not entities; the list includes external statistics -> README#Setup
-- [ ] A chosen statistic must exist in the recorder -> README#Setup
-- [ ] A chosen statistic must be an energy statistic (a power statistic in W is rejected) -> README#Setup
-- [ ] A chosen statistic must have a running sum (a mean-only statistic is rejected) -> README#Setup
-- [ ] The form shows an error per section, only the first problem, in a fixed order -> README#Setup
-- [ ] The error order: missing, not energy, no running sum, electricity missing, output missing, defrost twice, defrost corrects nothing -> README#Setup
-- [ ] The error order as a flowchart of the validation -> architecture
-- [ ] A defrost-only section gets neither the electricity nor the output error -> README#Setup
-- [ ] The message names the failing statistics grouped by section; fixing one may reveal the next -> README#Setup
-- [ ] An empty form asks for at least one service; a defrost statistic alone maps nothing -> README#Setup
-- [ ] Defrost error: may be mapped only once -> README#Setup
-- [ ] Defrost error: the defrost heat statistics of this section correct nothing -> README#Setup
-- [ ] A defrost statistic under an unconfigured service is fine when Overall is configured -> README#Setup
+- [x] Choose statistics, not entities; the list includes external statistics -> README#Setup
+- [x] A chosen statistic must exist in the recorder -> README#Setup
+- [x] A chosen statistic must be an energy statistic (a power statistic in W is rejected) -> README#Setup
+- [x] A chosen statistic must have a running sum (a mean-only statistic is rejected) -> README#Setup
+- [x] The form shows an error per section, only the first problem, in a fixed order -> README#Setup
+- [x] The error order: missing, not energy, no running sum, electricity missing, output missing, defrost twice, defrost corrects nothing -> README#Setup
+- [x] The error order as a flowchart of the validation -> architecture
+- [x] A defrost-only section gets neither the electricity nor the output error -> README#Setup
+- [x] The message names the failing statistics grouped by section; fixing one may reveal the next -> README#Setup
+- [x] An empty form asks for at least one service; a defrost statistic alone maps nothing -> README#Setup
+- [x] Defrost error: may be mapped only once -> README#Setup
+- [x] Defrost error: the defrost heat statistics of this section correct nothing -> README#Setup
+- [x] A defrost statistic under an unconfigured service is fine when Overall is configured -> README#Setup
 - [x] An external statistic has hourly values only, so its service is read hourly -> README#Setup; calculation
-- [ ] Example mapping with generic names for Heating -> README#Setup
+- [x] Example mapping with generic names for Heating -> README#Setup
 
 ### Example: Ecoforest ecoGEO with the author's ESPHome firmware
 
@@ -165,31 +165,31 @@ Destinations: `README#<section>`, `calculation`, `architecture`, `development`, 
 
 ### Update timing and caching
 
-- [ ] Updates every 5 minutes at second 30, once at load or reload; a value is at most about one period old -> README#Sensors
-- [ ] The update runs 20 seconds after Home Assistant compiles the 5-minute statistics -> architecture
-- [ ] Each update reads today's 5-minute statistics -> architecture
-- [ ] Periods end at the last common statistics; external statistics are read hourly -> dropped: duplicate of the Definitions lines (calculation)
-- [ ] Completed history is cached: months at load and once per month -> architecture
-- [ ] Completed days and first statistics hours (with the defrost baseline) are read once per day -> architecture
-- [ ] The statistics metadata is read at every update -> architecture
-- [ ] A read is repeated earlier when the window is outside the cached one, the last read failed, or a statistic lagged -> architecture
-- [ ] A failed read never breaks the integration; the sensors that need it are unavailable; logged once at info level -> README#Sensors
-- [ ] Finished seasons are computed from the running counters at the two boundaries, not summed from days -> architecture
-- [ ] A boundary is read at load, when its season has just ended, once more the next day, and when a first hour moves -> architecture
-- [ ] A failed boundary read is tried again at the next update; a read before the statistic caught up is repeated -> architecture
-- [ ] A boundary whose statistic had no hourly statistics in the 31 days before it is not read again -> architecture
-- [ ] A missing boundary reading makes only the seasons that need it unknown -> architecture
-- [ ] A failed boundary read makes the sensor unavailable unless an earlier read is kept; a failed next-day read keeps the figure -> architecture
-- [ ] While the recent-statistics read fails, a boundary that needs its last time counts as failed -> architecture
-- [ ] Ten updates in a day read no finished season more than once -> architecture
-- [ ] The running season is summed from the same cached months, days and today as year to date -> architecture
+- [x] Updates every 5 minutes at second 30, once at load or reload; a value is at most about one period old -> README#Sensors
+- [x] The update runs 20 seconds after Home Assistant compiles the 5-minute statistics -> architecture
+- [x] Each update reads today's 5-minute statistics -> architecture
+- [x] Periods end at the last common statistics; external statistics are read hourly -> dropped: duplicate of the Definitions lines (calculation)
+- [x] Completed history is cached: months at load and once per month -> architecture
+- [x] Completed days and first statistics hours (with the defrost baseline) are read once per day -> architecture
+- [x] The statistics metadata is read at every update -> architecture
+- [x] A read is repeated earlier when the window is outside the cached one, the last read failed, or a statistic lagged -> architecture
+- [x] A failed read never breaks the integration; the sensors that need it are unavailable; logged once at info level -> README#Sensors
+- [x] Finished seasons are computed from the running counters at the two boundaries, not summed from days -> architecture
+- [x] A boundary is read at load, when its season has just ended, once more the next day, and when a first hour moves -> architecture
+- [x] A failed boundary read is tried again at the next update; a read before the statistic caught up is repeated -> architecture
+- [x] A boundary whose statistic had no hourly statistics in the 31 days before it is not read again -> architecture
+- [x] A missing boundary reading makes only the seasons that need it unknown -> architecture
+- [x] A failed boundary read makes the sensor unavailable unless an earlier read is kept; a failed next-day read keeps the figure -> architecture
+- [x] While the recent-statistics read fails, a boundary that needs its last time counts as failed -> architecture
+- [x] Ten updates in a day read no finished season more than once -> architecture
+- [x] The running season is summed from the same cached months, days and today as year to date -> architecture
 
 ### After a statistics backfill
 
-- [ ] A backfill moves a first statistics hour; the daily refresh notices it by itself -> architecture
-- [ ] To see the change at once, reload the entry (path in the UI); reloading clears the cache -> README#Sensors
-- [ ] A backfill that does not move the first hour is not noticed by cached finished seasons; reload -> architecture
-- [ ] A changed first sum of a defrost statistic: the baseline is re-read daily, seasons keep cached readings until reload -> architecture
+- [x] A backfill moves a first statistics hour; the daily refresh notices it by itself -> architecture
+- [x] To see the change at once, reload the entry (path in the UI); reloading clears the cache -> README#Sensors
+- [x] A backfill that does not move the first hour is not noticed by cached finished seasons; reload -> architecture
+- [x] A changed first sum of a defrost statistic: the baseline is re-read daily, seasons keep cached readings until reload -> architecture
 
 ### Example dashboard cards
 
