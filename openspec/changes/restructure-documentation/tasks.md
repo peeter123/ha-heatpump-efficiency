@@ -110,17 +110,24 @@ The base for every comparison with the old README is the commit that adds these 
 
 ## 5. Push and live check
 
-- [ ] 5.1 Run the leak check of the packaging requirement "Leak check before every push" on the tracked files and
+- [x] 5.1 Run the leak check of the packaging requirement "Leak check before every push" on the tracked files and
   the messages of the commits to be pushed. Then push `main` (needs the owner's go). Verify: the leak check finds
   nothing, and every CI job of the pushed commit passes.
-- [ ] 5.2 Live check on GitHub, for the scenario "Diagrams render on GitHub": open the README and the three
+  Done 2026-11-28: the leak check found nothing; `main` was pushed at a2b74be with the owner's go, and every job of
+  CI run "Validate" passed (lint and tests, Home Assistant tests, HACS validation, hassfest).
+- [x] 5.2 Live check on GitHub, for the scenario "Diagrams render on GitHub": open the README and the three
   `docs/` pages on the repository page. Every mermaid block renders with no error, the gantt reads at phone width,
   and the README's links open the pages. Verify: record the outcome in this task with the date. A broken diagram
   or link gets one fix commit on `main`, pushed after the leak check with the owner's go.
-- [ ] 5.3 Optional, needs the owner's go because it reads the live installation: open the repository in the Home
+  Done 2026-11-28 (owner): all seven diagrams render on GitHub with no error, the gantt reads at phone width, and
+  the three links of the README's Documentation section open the pages. No fix commit was needed.
+- [x] 5.3 Optional, needs the owner's go because it reads the live installation: open the repository in the Home
   Assistant Marketplace and check how the README renders there, including the relative links (design, Risks).
   Verify: record the outcome in this task with the date. Broken links there become absolute GitHub URLs in a fix
   commit, as in 5.2.
+  Done 2026-11-28 (owner's go): the Marketplace reads the README at the latest release tag (`ref` `v0.3.0`), not
+  at `main`, so it still shows the 790-line README of that release. The new README and its links reach the
+  Marketplace with the next release; the link check moves to that release.
 
 ## Workflow follow-up
 
