@@ -16,6 +16,7 @@ import json
 import math
 from pathlib import Path
 import sys
+import time
 import types
 from zoneinfo import ZoneInfo
 
@@ -253,10 +254,11 @@ def make_stats() -> FakeStats:
 class Harness:
     """Runs updates against a fake reader and the engine state of one entry."""
 
-    def __init__(self, stats: FakeStats, mapping=MAPPING):
-        """Store the reader and the mapping, and start with an empty engine state."""
+    def __init__(self, stats: FakeStats, mapping=MAPPING, clock=time.perf_counter):
+        """Store the reader, mapping and clock, and start with an empty engine state."""
         self.stats = stats
         self.mapping = mapping
+        self.clock = clock
         self.state = engine.EngineState()
 
     def update(self, now: datetime):
@@ -265,7 +267,9 @@ class Harness:
         start = len(self.stats.log)
         meta_start = len(self.stats.meta_log)
         result = asyncio.run(
-            engine.async_update(self.state, self.mapping, self.stats, now, TZ)
+            engine.async_update(
+                self.state, self.mapping, self.stats, now, TZ, self.clock
+            )
         )
         calls = self.stats.log[start:]
         first = [
@@ -1876,6 +1880,176 @@ class TestDiagnostics:
         assert read["read_at"] == utc(2026, 11, 17).isoformat()
         assert data["seasons"]["heating"]["points"] == [{"start": "s"}]
         assert engine.diagnostics_data(engine.EngineState(), None)["seasons"] == {}
+
+
+# --- the read durations (speed-up-startup, design D5) ----------------------------
+
+
+class TimedStats(FakeStats):
+    """A fake reader with a fake clock: a metadata read takes 1 s and a statistics read 0.25 s."""
+
+    def __init__(self):
+        """Start at zero with the series of ``make_stats`` and no block."""
+        super().__init__()
+        self.series = make_stats().series
+        self.seconds = 0.0
+        self.returned: list[int] = []  # rows of every read that returned
+        self.block_at: int | None = None  # the 0-based read that waits
+        self.blocked = asyncio.Event()
+        self.release = asyncio.Event()
+
+    def clock(self) -> float:
+        """Return the fake time in seconds."""
+        return self.seconds
+
+    async def read(self, source, statistic_ids, window, units, types):
+        """Wait if this read is blocked, take 0.25 s and count the returned rows."""
+        if len(self.log) == self.block_at:
+            self.blocked.set()
+            await self.release.wait()
+        self.seconds += 0.25
+        rows = await super().read(source, statistic_ids, window, units, types)
+        self.returned.append(sum(len(r) for r in rows.values()))
+        return rows
+
+    async def metadata(self, statistic_ids):
+        """Take 1 s and return the metadata."""
+        self.seconds += 1.0
+        return await super().metadata(statistic_ids)
+
+
+def listed_reads(calls, rows):
+    """Return the diagnostics entries expected for successful reads of 0.25 s each."""
+    return [
+        {
+            "table": c["source"],
+            "window": {
+                "start": c["window"].start.isoformat(),
+                "end": c["window"].end.isoformat(),
+            },
+            "statistics": len(c["ids"]),
+            "rows": count,
+            "seconds": 0.25,
+            "failed": False,
+        }
+        for c, count in zip(calls, rows, strict=True)
+    ]
+
+
+class TestReadDurations:
+    """The read durations in the diagnostics."""
+
+    def test_first_and_latest_update_are_listed(self):
+        """After ten updates the reads of the first and of the tenth are listed."""
+        stats = TimedStats()
+        h = Harness(stats, clock=stats.clock)
+        start = utc(2026, 11, 17, 10, 20, 30)
+        spans = []
+        for number in range(10):
+            before = len(stats.log)
+            result, _, _ = h.update(start + timedelta(minutes=5 * number))
+            spans.append(slice(before, len(stats.log)))
+        data = engine.diagnostics_data(h.state, result)
+        json.dumps(data)
+        for key, span in (("first_update", spans[0]), ("last_update", spans[-1])):
+            calls = stats.log[span]
+            assert calls, key
+            assert data["timings"][key] == {
+                "seconds": 1.0 + 0.25 * len(calls),
+                "reads": listed_reads(calls, stats.returned[span]),
+            }, key
+            assert all(read["rows"] > 0 for read in data["timings"][key]["reads"])
+        assert [r["table"] for r in data["timings"]["last_update"]["reads"]] == [
+            "5minute"
+        ]
+
+    def test_during_the_first_update_the_finished_reads_are_listed(self):
+        """While a read is running the finished ones are listed, without a total."""
+        stats = TimedStats()
+        stats.block_at = 3
+        state = engine.EngineState()
+
+        async def run():
+            task = asyncio.create_task(
+                engine.async_update(state, MAPPING, stats, stats.now, TZ, stats.clock)
+            )
+            await stats.blocked.wait()
+            data = engine.diagnostics_data(state, None)
+            json.dumps(data)
+            stats.release.set()
+            await task
+            return data
+
+        data = asyncio.run(run())
+        running = {
+            "seconds": None,
+            "reads": listed_reads(stats.log[:3], stats.returned[:3]),
+        }
+        assert data["timings"] == {"first_update": running, "last_update": running}
+        done = engine.diagnostics_data(state, None)["timings"]["first_update"]
+        assert done["seconds"] == 1.0 + 0.25 * len(stats.log)
+        assert len(done["reads"]) == len(stats.log)
+
+    def test_a_failed_read_is_listed(self):
+        """A failed read is listed with no rows, and its error is kept as before."""
+        stats = TimedStats()
+        stats.fail = {"month"}
+        h = Harness(stats, clock=stats.clock)
+        result, _, _ = h.update(utc(2026, 11, 17, 10, 20, 30))
+        reads = engine.diagnostics_data(h.state, result)["timings"]["first_update"][
+            "reads"
+        ]
+        assert len(reads) == len(stats.log)
+        (failed,) = [r for r in reads if r["failed"]]
+        assert (failed["table"], failed["rows"], failed["seconds"]) == (
+            "month",
+            0,
+            0.25,
+        )
+        assert h.state.errors["month"] == "RuntimeError: boom"
+        total = engine.diagnostics_data(h.state, result)["timings"]["first_update"]
+        assert total["seconds"] == 1.0 + 0.25 * len(stats.log)
+
+    def test_a_cancelled_read_is_listed_and_not_swallowed(self):
+        """A cancelled read ends the update, which then has no total duration."""
+        cancelled = asyncio.CancelledError()
+
+        class Cancelled(TimedStats):
+            async def read(self, source, statistic_ids, window, units, types):
+                raise cancelled
+
+        h = Harness(Cancelled())
+        with pytest.raises(asyncio.CancelledError) as caught:
+            h.update(utc(2026, 11, 17, 10, 20, 30))
+        assert caught.value is cancelled
+        timing = engine.diagnostics_data(h.state, None)["timings"]["first_update"]
+        assert timing["seconds"] is None
+        assert [(r["failed"], r["rows"]) for r in timing["reads"]] == [(True, 0)]
+
+    def test_an_aborted_first_update_stays_next_to_the_latest_one(self):
+        """The first record keeps its reads and no total; the next update has its own."""
+
+        class CancelledOnce(TimedStats):
+            aborted = False
+
+            async def read(self, source, statistic_ids, window, units, types):
+                if not self.aborted:
+                    self.aborted = True
+                    raise asyncio.CancelledError
+                return await super().read(source, statistic_ids, window, units, types)
+
+        stats = CancelledOnce()
+        h = Harness(stats, clock=stats.clock)
+        now = utc(2026, 11, 17, 10, 20, 30)
+        with pytest.raises(asyncio.CancelledError):
+            h.update(now)
+        aborted = engine.diagnostics_data(h.state, None)["timings"]["first_update"]
+        result, _, _ = h.update(now + timedelta(minutes=5))
+        timings = engine.diagnostics_data(h.state, result)["timings"]
+        assert timings["first_update"] == aborted
+        assert aborted["seconds"] is None
+        assert timings["last_update"]["seconds"] == 1.0 + 0.25 * len(stats.log)
+        assert len(timings["last_update"]["reads"]) == len(stats.log)
 
 
 # --- the defrost correction (add-defrost-correction, design D4, D5, D6) ----------

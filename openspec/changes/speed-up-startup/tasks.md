@@ -6,13 +6,13 @@ go, and the next group starts only when CI is green. Only group 5 touches the li
 
 ## 1. Read durations
 
-- [ ] 1.1 In `engine.py`, add the timing reader and the records of the first and the latest update (design D5), and
+- [x] 1.1 In `engine.py`, add the timing reader and the records of the first and the latest update (design D5), and
   `timings` in `diagnostics_data`. Add tests to `tests/test_engine.py` with a fake clock for the `period-efficiency`
   scenarios "Durations of the first update" and "Diagnostics during the first update", and for a failed read. Verify:
   `python scripts/lint.py` exits 0.
-- [ ] 1.2 Extend `tests_ha/test_diagnostics.py`: the diagnostics of a loaded entry hold `timings` and can be written as
+- [x] 1.2 Extend `tests_ha/test_diagnostics.py`: the diagnostics of a loaded entry hold `timings` and can be written as
   JSON. Verify: `python scripts/lint.py` exits 0; the CI run is the check of the harness.
-- [ ] 1.3 Name the durations in the README's Diagnostics section and in the data flow of `docs/architecture.md`, and say
+- [x] 1.3 Name the durations in the README's Diagnostics section and in the data flow of `docs/architecture.md`, and say
   that a duration includes the wait for the recorder. Verify: every key the docs name exists in `diagnostics_data`.
 
 ## 2. Months from the first-hours read

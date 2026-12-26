@@ -19,6 +19,12 @@ Reader interface (``Reader``)::
 reads, which pass ``BOUNDARY_UNITS`` and ``BOUNDARY_TYPES`` (the ``sum``).
 Either method may raise; the engine catches that per read.
 
+Read durations (design D5 of ``speed-up-startup``): ``async_update`` wraps its reader
+in ``TimingReader``, which records every ``read`` (not the metadata) with its table,
+window, number of statistics and rows, duration and whether it failed.
+``EngineState`` keeps the record of the first and of the latest update, stored when
+the update starts; the total duration is set when the update has finished.
+
 One update (``async_update``):
 
 1. The metadata is read (every update; a failed read keeps the last good
@@ -76,9 +82,10 @@ One update (``async_update``):
    shows once a refresh succeeds).
 """
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, tzinfo
+import time
 from typing import Any, Protocol
 
 from . import efficiency as eff, seasons as sea, validation as val
@@ -130,6 +137,73 @@ class Reader(Protocol):
         self, statistic_ids: frozenset[str]
     ) -> Sequence[Mapping[str, Any]]:
         """Return the statistics metadata of ``statistic_ids`` (absent when it does not exist)."""
+
+
+@dataclass(frozen=True)
+class ReadTiming:
+    """One statistics read of an update; ``rows`` is 0 for a failed read."""
+
+    table: str
+    window: eff.Window
+    statistics: int
+    rows: int
+    seconds: float
+    failed: bool
+
+
+@dataclass
+class UpdateTiming:
+    """The reads of one update so far; ``seconds`` (the total) is None until it has finished."""
+
+    reads: list[ReadTiming] = field(default_factory=list)
+    seconds: float | None = None
+
+
+class TimingReader:
+    """A ``Reader`` that passes every call on and records each ``read`` in an ``UpdateTiming``."""
+
+    def __init__(
+        self, reader: Reader, timing: UpdateTiming, clock: Callable[[], float]
+    ) -> None:
+        """Keep the wrapped reader, the record to add to and the clock in seconds."""
+        self._reader = reader
+        self._timing = timing
+        self._clock = clock
+
+    async def read(
+        self,
+        source: str,
+        statistic_ids: frozenset[str],
+        window: eff.Window,
+        units: Mapping[str, str],
+        types: frozenset[str],
+    ) -> Mapping[str, Sequence[eff.Row]]:
+        """Read and record; an exception passes through unchanged."""
+        start = self._clock()
+        count = 0
+        failed = True
+        try:
+            rows = await self._reader.read(source, statistic_ids, window, units, types)
+            count = sum(len(r) for r in rows.values())
+            failed = False
+            return rows
+        finally:
+            self._timing.reads.append(
+                ReadTiming(
+                    source,
+                    window,
+                    len(statistic_ids),
+                    count,
+                    self._clock() - start,
+                    failed,
+                )
+            )
+
+    async def metadata(
+        self, statistic_ids: frozenset[str]
+    ) -> Sequence[Mapping[str, Any]]:
+        """Pass the metadata read on."""
+        return await self._reader.metadata(statistic_ids)
 
 
 @dataclass(frozen=True)
@@ -207,6 +281,9 @@ class EngineState:
     # it worked); with ``first_hours`` it tells a never-read first hour from a missing one.
     first_hours_failed: frozenset[str] = frozenset()
     updated_at: datetime | None = None
+    # The read durations of the first and the latest update (the same record at the first).
+    first_update: UpdateTiming | None = None
+    last_update: UpdateTiming | None = None
 
 
 @dataclass(frozen=True)
@@ -1044,16 +1121,23 @@ async def async_update(
     reader: Reader,
     now: datetime,
     tz: tzinfo,
+    clock: Callable[[], float] = time.perf_counter,
 ) -> EngineResult:
     """Run one update: decide the reads (``cache_actions``), make them, compute the result.
 
     Inputs: the cache state (mutated), the normalized mapping, the reader, ``now``
-    (aware) and the time zone. Never raises for a failed read.
+    (aware), the time zone and the clock of the read durations. Never raises for a
+    failed read.
     """
     services = services_of(mapping)
     all_ids: frozenset[str] = frozenset().union(*(s.all_ids for s in services))
     if not services:
         return _empty(now)
+    started = clock()
+    timing = state.last_update = UpdateTiming()
+    if state.first_update is None:
+        state.first_update = timing
+    reader = TimingReader(reader, timing, clock)
     # The metadata first: it decides which statistics are hourly-only, and so whether
     # the hour table is needed and which statistics each recent table reads.
     await _refresh_metadata(state, reader, all_ids)
@@ -1090,7 +1174,9 @@ async def async_update(
     if state.metadata_ok:
         await _refresh_boundaries(state, reader, services, last_ends, now, tz)
     state.updated_at = now
-    return compute(state, services, actions, now, tz)
+    result = compute(state, services, actions, now, tz)
+    timing.seconds = clock() - started
+    return result
 
 
 def _empty(now: datetime) -> EngineResult:
@@ -1426,11 +1512,34 @@ def _iso(value: datetime | None) -> str | None:
     return None if value is None else value.isoformat()
 
 
+def _timing(timing: UpdateTiming | None) -> dict[str, Any] | None:
+    if timing is None:
+        return None
+    return {
+        "seconds": None if timing.seconds is None else round(timing.seconds, 3),
+        "reads": [
+            {
+                "table": read.table,
+                "window": {
+                    "start": _iso(read.window.start),
+                    "end": _iso(read.window.end),
+                },
+                "statistics": read.statistics,
+                "rows": read.rows,
+                "seconds": round(read.seconds, 3),
+                "failed": read.failed,
+            }
+            for read in timing.reads
+        ],
+    }
+
+
 def diagnostics_data(state: EngineState, result: EngineResult | None) -> dict[str, Any]:
     """Return the JSON-safe diagnostics.
 
     The data: metadata, last windows, cached energies, the defrost IDs, start, first hours
-    and baselines per service, boundary reads, season points and last errors.
+    and baselines per service, boundary reads, season points, last errors and read
+    durations.
 
     Inputs: the engine state and the last result (None before the first update).
     """
@@ -1540,4 +1649,8 @@ def diagnostics_data(state: EngineState, result: EngineResult | None) -> dict[st
         "boundaries": boundaries,
         "seasons": seasons,
         "errors": dict(sorted(state.errors.items())),
+        "timings": {
+            "first_update": _timing(state.first_update),
+            "last_update": _timing(state.last_update),
+        },
     }

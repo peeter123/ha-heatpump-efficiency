@@ -530,9 +530,15 @@ diagnostics). They hold:
   read time) and the season points;
 - the defrost statistics per service with their start, first statistics hours and baselines, and the defrost energy, the
   uncorrected efficiency and `defrost_since` of each period and season of a corrected service;
-- the statistics whose first-hours read failed at the last attempt, and the last error of every read.
+- the statistics whose first-hours read failed at the last attempt, and the last error of every read;
+- `timings`: for the first update after the load (`first_update`) and the latest one (`last_update`), the total
+  duration in `seconds` and `reads`, every statistics read with its `table`, `window`, number of `statistics` and
+  `rows`, duration in `seconds` and whether it `failed`. A duration includes the wait for the recorder. The total
+  also includes the metadata read and the calculation, so it can be more than the sum of the reads. An update without
+  a total is still running or was stopped by an error.
 
-Nothing in it is redacted: it holds statistic IDs and energies only. Attach it when you report a problem.
+Nothing in it is redacted, because it holds no secrets; it does contain your statistic IDs. Attach it when you report
+a problem.
 
 ## Documentation
 

@@ -102,6 +102,9 @@ The data flow shows how statistics become sensors. It is drawn from `coordinator
   `async_list_statistic_ids`, which Home Assistant serves from memory on the event loop as a rule.
 - `engine.async_update` is the only code that decides which reads to make during an update. It keeps what it read in the
   cache (`engine.EngineState`) and returns the results (`engine.EngineResult`).
+- `engine.async_update` reads through `engine.TimingReader`, which records every statistics read with its table,
+  window, number of statistics and rows, duration and whether it failed. The metadata read is not listed. The cache
+  keeps the records of the first and the latest update. A duration includes the wait for the recorder.
 - The coordinator holds the result. The sensors in `sensor.py` show it.
 - `issues.py` reads the result and the cache to plan the repair issues.
 - `diagnostics.py` reads the cache and the result.

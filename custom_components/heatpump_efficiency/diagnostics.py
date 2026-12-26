@@ -17,7 +17,7 @@ async def async_get_config_entry_diagnostics(
     """Return the diagnostics of a config entry.
 
     The data: options, season dates, metadata, last query windows, cached energies,
-    boundary reads, season points and last errors.
+    boundary reads, season points, last errors and read durations.
 
     The defrost data (design D8): the options hold the defrost fields, ``defrost`` lists
     each service's defrost statistics and their start, and the energies and season of a

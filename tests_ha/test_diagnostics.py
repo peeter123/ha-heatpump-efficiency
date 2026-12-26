@@ -4,6 +4,7 @@ The statistics are synthetic (see ``helpers.py``).
 """
 
 from datetime import timedelta
+import json
 
 import pytest
 from pytest_homeassistant.components.diagnostics import get_diagnostics_for_config_entry
@@ -29,6 +30,7 @@ SECTIONS = {
     "boundaries",
     "seasons",
     "errors",
+    "timings",
 }
 
 
@@ -66,6 +68,25 @@ async def test_the_diagnostics_hold_the_options_the_seasons_and_the_cached_data(
     )
     assert diagnostics["seasons"]["heating"]["efficiency"] == pytest.approx(3.0)
     assert diagnostics["seasons"]["heating"]["ended"] is False
+    json.dumps(diagnostics)
+    # The one update so far is both the first and the latest; a read's duration depends on the machine.
+    timings = diagnostics["timings"]
+    assert set(timings) == {"first_update", "last_update"}
+    assert timings["first_update"] == timings["last_update"]
+    assert timings["first_update"]["seconds"] >= 0
+    reads = timings["first_update"]["reads"]
+    assert {read["table"] for read in reads} >= {"month", "day", "hour"}
+    for read in reads:
+        assert set(read) == {
+            "table",
+            "window",
+            "statistics",
+            "rows",
+            "seconds",
+            "failed",
+        }
+        assert read["failed"] is False
+        assert read["seconds"] >= 0
 
 
 async def test_the_diagnostics_without_season_dates_say_so(utc_hass, hass_client):
