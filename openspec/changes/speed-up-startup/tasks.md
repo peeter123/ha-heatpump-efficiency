@@ -1,8 +1,9 @@
 # Tasks: speed-up-startup
 
 The change touches `custom_components/` and `tests_ha/`, so it is built on the work branch `change/speed-up-startup`,
-created from `main` before the first planning-artifact commit. After each group, the branch is pushed with the owner's
-go, and the next group starts only when CI is green. Only group 5 touches the live installation.
+created from `main` before the first planning-artifact commit. The owner decided on 2026-12-26 to finish groups 1 to 4
+locally, without a push and a CI run after each group; `tests_ha/` ran on Linux after group 4 instead. CI therefore runs
+for all groups at once in 5.1, before `main` moves. Only group 5 touches the live installation.
 
 ## 1. Read durations
 
@@ -76,13 +77,16 @@ go, and the next group starts only when CI is green. Only group 5 touches the li
 
 ## 5. Release and live check
 
-- [ ] 5.1 [User authorization: pushes `main`, deletes the remote work branch] After the whole-change review,
+- [ ] 5.1 [User authorization: pushes the work branch] After the whole-change review, run the leak check and push
+  `change/speed-up-startup`. CI first needs a fix outside this change: the workflow installs a `habluetooth` release that
+  the pinned `pytest-homeassistant` does not work with. Verify: every CI job passes on the work branch.
+- [ ] 5.2 [User authorization: pushes `main`, deletes the remote work branch] When 5.1 is green,
   fast-forward `main` to the work branch, run the leak check and push `main`. Delete the remote work branch. Verify: all
   CI jobs pass on `main`.
-- [ ] 5.2 [User authorization: tag and release] Tag `v0.4.0` on that commit and publish a GitHub release. Its notes name
+- [ ] 5.3 [User authorization: tag and release] Tag `v0.4.0` on that commit and publish a GitHub release. Its notes name
   the background loading, the sensors being unavailable until the first result, the fewer reads and the read
   durations. Verify: `gh release view v0.4.0`, and the Marketplace offers 0.4.0.
-- [ ] 5.3 [User authorization: reads the live installation, updates it and restarts Home Assistant; offer a backup
+- [ ] 5.4 [User authorization: reads the live installation, updates it and restarts Home Assistant; offer a backup
   first] Note the current figures and the start-up time, update to 0.4.0 through the Marketplace and restart. Verify:
   - the scenario "Start-up time (live check)";
   - every sensor becomes available, and month to date, year to date, rolling 12 months and the seasons match the
@@ -90,6 +94,6 @@ go, and the next group starts only when CI is green. Only group 5 touches the li
   - there are no log entries for the integration.
 
   Record the result in `private/installation.md`.
-- [ ] 5.4 [User authorization: reloads the live entry] Download the diagnostics after the restart and again after a
+- [ ] 5.5 [User authorization: reloads the live entry] Download the diagnostics after the restart and again after a
   reload, and compare the read durations of the first update. Record in `private/installation.md` how much was waiting
   for the recorder, and whether a cache on disk or fewer small reads would be worth a follow-up.

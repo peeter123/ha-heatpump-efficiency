@@ -102,9 +102,9 @@ and five sections. Heating and Overall are expanded, the others collapsed. Home 
     - A water-side heat meter that counts the heat flowing back in both directions already subtracts the defrost heat:
       leave the field empty, or the same heat is corrected twice and the integration cannot tell.
     - **Entries from earlier versions:** an entry created while a separate slot held a defrost heat statistic gets that
-      statistic moved once into this field of the Heating section, and the Heating figures are corrected as soon as it
-      loads. Check that it belongs under Heating, and move it to Hot water in Configure if not. Every case is in
-      [Entries from earlier versions](docs/architecture.md#config-entry-versions-and-migrations).
+      statistic moved once into this field of the Heating section, and the Heating figures are corrected from the
+      first update after it loads. Check that it belongs under Heating, and move it to Hot water in Configure if not. Every
+      case is in [Entries from earlier versions](docs/architecture.md#config-entry-versions-and-migrations).
 - **Season dates:** a collapsed section (it expands only on an error) with the first and the last day of the heating
   season and of the cooling season. Each date is a month (a dropdown) and a day (1 to 31):
   **Heating season starts: month**, **Heating season starts: day**, **Heating season ends: month**,

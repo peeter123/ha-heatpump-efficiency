@@ -60,9 +60,11 @@ None.
 
 ## Impact
 
-- **Code:** `__init__.py`, `sensor.py`, `engine.py` and `efficiency.py`.
-- **Tests:** `tests/test_engine.py`, `tests/test_efficiency.py` and `tests/test_seasons.py`; in `tests_ha/` the shared
-  helpers, which must wait for the background task, and the setup, sensor and diagnostics tests.
+- **Code:** `__init__.py`, `sensor.py`, `engine.py` and `efficiency.py`; the version in `manifest.json` and a comment in
+  `quality_scale.yaml`.
+- **Tests:** `tests/test_engine.py`, `tests/test_efficiency.py`, `tests/test_seasons.py` and the version in
+  `tests/test_integration_files.py`; in `tests_ha/` the shared helpers, which must wait for the background task, and the
+  setup, sensor, diagnostics, coordinator, config flow and issues tests.
 - **Docs:** `README.md`, `docs/architecture.md` and `docs/calculation.md`.
 - **Work branch:** the change touches `custom_components/` and `tests_ha/`, so it is built on
   `change/speed-up-startup`.

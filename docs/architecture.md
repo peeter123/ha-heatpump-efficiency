@@ -368,7 +368,7 @@ Each step keeps every other key as it is, and a step that finds nothing to chang
   does not move the seasons.
 - An entry created while a separate slot held a defrost heat statistic has that statistic moved once into the
   defrost field of the Heating section, when it is first loaded by a version that has the field. Every other mapped
-  value stays as it is. The Heating figures are then corrected as soon as the entry loads.
+  value stays as it is. The Heating figures are then corrected from the first update after the entry loads.
 - If Heating is not configured, the moved statistic corrects only Overall.
 - If neither Heating nor Overall is configured, the moved statistic corrects nothing. Configure then shows the
   "the defrost heat statistics of this section correct nothing" error on the next save.

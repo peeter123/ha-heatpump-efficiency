@@ -1229,8 +1229,8 @@ async def async_update(
     )
     # The recent tables before the first hours: a history read covers a statistic only by
     # last row ends read earlier in the update (``efficiency.coverage``), and the first
-    # hours' month rows may become the month table (design D3). Their windows depend only
-    # on ``now`` and the metadata, not on the first hours.
+    # hours' month rows may become the month table (design D3 of ``speed-up-startup``).
+    # Their windows depend only on ``now`` and the metadata, not on the first hours.
     for source in RECENT_SOURCES:
         if source in actions.tables:
             ids = _read_ids(source, services, all_ids, hourly_only_ids)
