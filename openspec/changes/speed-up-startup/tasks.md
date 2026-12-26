@@ -77,23 +77,25 @@ for all groups at once in 5.1, before `main` moves. Only group 5 touches the liv
 
 ## 5. Release and live check
 
-- [ ] 5.1 [User authorization: pushes the work branch] After the whole-change review, run the leak check and push
-  `change/speed-up-startup`. CI first needs a fix outside this change: the workflow installs a `habluetooth` release that
-  the pinned `pytest-homeassistant` does not work with. Verify: every CI job passes on the work branch.
-- [ ] 5.2 [User authorization: pushes `main`, deletes the remote work branch] When 5.1 is green,
+- [x] 5.1 [User authorization: pushes the work branch] After the whole-change review, run the leak check and push
+  `change/speed-up-startup`. It includes a fix outside this change: the workflow pins `habluetooth` through the
+  `bluetooth` extra of `pytest-homeassistant`, because a newer release breaks the harness. Verify: every CI job passes on
+  the work branch.
+- [x] 5.2 [User authorization: pushes `main`, deletes the remote work branch] When 5.1 is green,
   fast-forward `main` to the work branch, run the leak check and push `main`. Delete the remote work branch. Verify: all
   CI jobs pass on `main`.
-- [ ] 5.3 [User authorization: tag and release] Tag `v0.4.0` on that commit and publish a GitHub release. Its notes name
+- [x] 5.3 [User authorization: tag and release] Tag `v0.4.0` on that commit and publish a GitHub release. Its notes name
   the background loading, the sensors being unavailable until the first result, the fewer reads and the read
   durations. Verify: `gh release view v0.4.0`, and the Marketplace offers 0.4.0.
-- [ ] 5.4 [User authorization: reads the live installation, updates it and restarts Home Assistant; offer a backup
-  first] Note the current figures and the start-up time, update to 0.4.0 through the Marketplace and restart. Verify:
+- [x] 5.4 [User authorization: reads the live installation, updates it and restarts Home Assistant; offer a backup
+  first] Note the current figures and the start-up time, update to 0.4.0 through the Marketplace and restart. Done before
+  5.3, from the `main` branch, on the owner's go of 2026-12-26 to update without a backup. Verify:
   - the scenario "Start-up time (live check)";
   - every sensor becomes available, and month to date, year to date, rolling 12 months and the seasons match the
     figures from before, apart from the energy added since;
   - there are no log entries for the integration.
 
   Record the result in `private/installation.md`.
-- [ ] 5.5 [User authorization: reloads the live entry] Download the diagnostics after the restart and again after a
+- [x] 5.5 [User authorization: reloads the live entry] Download the diagnostics after the restart and again after a
   reload, and compare the read durations of the first update. Record in `private/installation.md` how much was waiting
   for the recorder, and whether a cache on disk or fewer small reads would be worth a follow-up.
