@@ -66,6 +66,15 @@ def assert_figures(hass, entry, service, periods=eff.PERIODS):
         assert float(shown[period]) == pytest.approx(FIGURE), (period, shown)
 
 
+def forget_months(entry):
+    """Drop the cached months, so the next update reads them by themselves.
+
+    The setup takes them from the month rows of the first hours (engine.py month_table_rows). Later updates read
+    them by themselves when they are needed again and no first hours cover them.
+    """
+    del entry.runtime_data.engine_state.tables["month"]
+
+
 async def test_the_reader_reads_the_window_in_kwh_and_the_requested_types(utc_hass):
     """The reader passes the half-open window, the unit and the types to ``statistics_during_period``."""
     hass = utc_hass
@@ -129,15 +138,17 @@ async def test_the_reader_lists_the_metadata_of_the_statistics_that_exist(utc_ha
 async def test_month_read_fails_for_one_update(frozen_hass, freezer, faults):
     """Scenario "Month read fails for one update": year to date and rolling 12 months are unavailable, then show.
 
-    The read of completed months fails at the setup and works at the next update. Today and month to date, which
-    do not use the month table, stay available throughout.
+    The read of completed months fails at one update and works at the next. Today and month to date, which do not
+    use the month table, stay available throughout.
     """
     hass = frozen_hass
     await add_history(hass, HEATING)
     entry = add_entry(hass, {"heating": HEATING})
+    await setup_entry(hass, entry)
+    forget_months(entry)
     faults.months = True
 
-    await setup_entry(hass, entry)
+    await fire_tracker(hass, freezer, mark(0))
 
     shown = states(hass, entry, "heating")
     assert shown["year_to_date"] == STATE_UNAVAILABLE
@@ -145,7 +156,7 @@ async def test_month_read_fails_for_one_update(frozen_hass, freezer, faults):
     assert_figures(hass, entry, "heating", ("today", "month_to_date"))
 
     faults.months = False
-    await fire_tracker(hass, freezer, mark(0))
+    await fire_tracker(hass, freezer, mark(1))
 
     assert_figures(hass, entry, "heating")
 
@@ -193,17 +204,19 @@ async def test_a_failed_read_is_logged_once_at_info_level(
     hass = frozen_hass
     await add_history(hass, HEATING)
     entry = add_entry(hass, {"heating": HEATING})
+    await setup_entry(hass, entry)
+    forget_months(entry)
     faults.months = True
 
-    await setup_entry(hass, entry)  # the first failed update
-    await fire_tracker(hass, freezer, mark(0))  # the second
-    await fire_tracker(hass, freezer, mark(1))  # the third
+    await fire_tracker(hass, freezer, mark(0))  # the first failed update
+    await fire_tracker(hass, freezer, mark(1))  # the second
+    await fire_tracker(hass, freezer, mark(2))  # the third
     assert read_lines(caplog) == [
         "Statistics read 'month' failed: RuntimeError: month read failed"
     ]
 
     faults.months = False
-    await fire_tracker(hass, freezer, mark(2))
+    await fire_tracker(hass, freezer, mark(3))
 
     assert read_lines(caplog) == [
         "Statistics read 'month' failed: RuntimeError: month read failed",

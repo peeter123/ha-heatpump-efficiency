@@ -29,17 +29,21 @@ One update (``async_update``):
 
 1. The metadata is read (every update; a failed read keeps the last good
    metadata), which gives the hourly-only statistics and so whether the
-   ``hour`` table is needed. ``cache_actions`` decides the reads. When it asks
-   for first hours (setup, and the first update of a new statistics day) they
-   are read (``read_first_hours``: a ``month`` read over ``first_hours_window``,
+   ``hour`` table is needed. ``cache_actions`` decides the reads. ``5minute``
+   (and ``hour``) are read first. Then, when it asks for first hours (setup,
+   and the first update of a new statistics day), they are read
+   (``read_first_hours``: a ``month`` read over ``first_hours_window``,
    then a ``day`` and an ``hour`` read inside the first month and day), the
    effective starts and windows are recomputed, and ``cache_actions`` is called
-   again; its tables are read. Without a season the ``month`` read starts one
-   month before the month window without an effective start; with a season it
-   starts at ``HISTORY_FLOOR`` (the whole history at the first successful read
-   after a load, later only up to the month of the latest known first hour).
-   ``5minute`` (and ``hour``) first, then the history tables with the coverage
-   taken from those last row ends.
+   again. Without a season the ``month`` read starts one month before the month
+   window without an effective start; with a season it starts at
+   ``HISTORY_FLOOR`` (the whole history at the first successful read after a
+   load, later only up to the month of the latest known first hour). Last, the
+   history tables are read with the coverage taken from the last row ends of
+   the recent tables, which were read before them and before the first hours.
+   The ``month`` table is not read again when the ``month`` reads of the first
+   hours of this update all succeeded and contain its window
+   (``month_table_rows``, design D3 of ``speed-up-startup``).
 2. A failed read is stored as a ``TableRead`` with ``rows=None`` and its error is
    kept in ``EngineState.errors``; it never raises out of the update. Periods
    that need it are ``None`` (``efficiency.period_energy``) and carry
@@ -590,6 +594,39 @@ async def _first_hour(
     ), None if change is None else float(change)
 
 
+@dataclass(frozen=True)
+class MonthRead:
+    """The ``month`` rows of one group's first-hours read and the window they were read for."""
+
+    window: eff.Window
+    rows: Mapping[str, Sequence[eff.Row]]
+
+
+def month_table_rows(
+    reads: Sequence[MonthRead | None], window: eff.Window
+) -> dict[str, list[eff.Row]] | None:
+    """The ``month`` table over ``window`` from the first-hours reads, or None to read it.
+
+    Inputs: per group the ``month`` read of this update's first hours (None: it
+    failed) and the needed month window (design D3 of ``speed-up-startup``). None
+    without a read, when one failed or when one does not contain ``window``. Rows
+    whose key (``efficiency.TableRead``) lies before the window are dropped. The
+    row of the running month stays: a read of ``window`` returns it too (ha-core:
+    ``recorder/statistics.py`` ``_statistics_during_period_with_session`` moves the
+    end to the end of the month). A row's ``change`` does not depend on where the
+    read started (``_augment_result_with_change``).
+    """
+    if not reads or any(r is None or not r.window.contains(window) for r in reads):
+        return None
+    start = window.start.timestamp()
+    return {
+        statistic_id: kept
+        for read in reads
+        for statistic_id, rows in read.rows.items()
+        if (kept := [r for r in rows if eff.ceil_hour(r["start"]) >= start])
+    }
+
+
 def first_hours_window(
     now: datetime,
     tz: tzinfo,
@@ -648,8 +685,10 @@ async def read_first_hours(
     tz: tzinfo,
     full_history: bool = False,
     known: Mapping[str, datetime | None] | None = None,
-) -> tuple[dict[str, datetime | None], dict[str, float], dict[str, str]]:
-    """The first statistics hour and baseline per ID, and the error per ID that could not be read.
+) -> tuple[
+    dict[str, datetime | None], dict[str, float], dict[str, str], MonthRead | None
+]:
+    """The first statistics hour and baseline per ID, the error per failed ID and the month rows.
 
     Inputs: the reader, the mapped IDs, ``now``, the time zone, ``full_history`` and
     ``known`` (``first_hours_window``). One ``month`` read for all IDs over
@@ -659,18 +698,21 @@ async def read_first_hours(
     in its first day. An ID without any hourly row maps to None (a successful
     read); an ID whose reads failed is only in the errors. The baselines (design D12) are
     the ``change`` of each first hourly row, from that same hour read (no extra read);
-    an ID without a first hour has none.
+    an ID without a first hour has none. The ``MonthRead`` holds the rows of the
+    ``month`` reads and the window of the first of them (the second one covers more);
+    None when a ``month`` read failed or there is no ID.
     """
     ids = frozenset(statistic_ids)
     if not ids:
-        return {}, {}, {}
+        return {}, {}, {}, None
     window = first_hours_window(now, tz, full_history, known)
     try:
         months = dict(
             await reader.read(eff.SOURCE_MONTH, ids, window, READ_UNITS, READ_TYPES)
         )
     except Exception as err:  # noqa: BLE001 - a failed read is data, not an exception
-        return {}, {}, {statistic_id: _describe(err) for statistic_id in sorted(ids)}
+        errors = {statistic_id: _describe(err) for statistic_id in sorted(ids)}
+        return {}, {}, errors, None
     errors: dict[str, str] = {}
     full = first_hours_window(now, tz, full_history)
     missing = frozenset(i for i in ids if not months.get(i))
@@ -685,6 +727,7 @@ async def read_first_hours(
             errors.update(
                 {statistic_id: _describe(err) for statistic_id in sorted(missing)}
             )
+    month_read = None if errors else MonthRead(window, months)
     hours: dict[str, datetime | None] = {}
     baselines: dict[str, float] = {}
     for statistic_id in sorted(ids - frozenset(errors)):
@@ -698,7 +741,7 @@ async def read_first_hours(
         hours[statistic_id] = None if first is None else first[0]
         if first is not None and first[1] is not None:
             baselines[statistic_id] = first[1]
-    return hours, baselines, errors
+    return hours, baselines, errors, month_read
 
 
 # --- seasons: which boundaries are read and when --------------------------------
@@ -1030,7 +1073,7 @@ async def _refresh_first_hours(
     now: datetime,
     tz: tzinfo,
     full_history: bool = False,
-) -> None:
+) -> list[MonthRead | None]:
     """Read the first hours per group; keep the old value of every ID that failed.
 
     The groups are the output and electrical IDs (``base_ids``) and the defrost IDs
@@ -1048,8 +1091,10 @@ async def _refresh_first_hours(
     first-hours refresh, so its service stays not begun or unknown until then.
     With ``full_history`` the read covers the whole history until a read has
     succeeded for every ID, and is bounded by the first hours known since
-    (``first_hours_window``).
+    (``first_hours_window``). Returns each group's ``MonthRead`` for
+    ``month_table_rows``.
     """
+    month_reads: list[MonthRead | None] = []
     read_before = state.first_hours_read_at is not None
     all_errors: dict[str, str] = {}
     for group in (base_ids, defrost_ids):
@@ -1058,9 +1103,11 @@ async def _refresh_first_hours(
             if read_before
             else None
         )
-        hours, baselines, errors = await read_first_hours(
+        hours, baselines, errors, months = await read_first_hours(
             reader, group, now, tz, full_history, known
         )
+        if group:  # without defrost statistics the second group is empty
+            month_reads.append(months)
         state.first_hours.update(hours)
         for (
             statistic_id,
@@ -1081,6 +1128,7 @@ async def _refresh_first_hours(
     )
     if not all_errors:
         state.first_hours_read_at = now
+    return month_reads
 
 
 async def _read_table(
@@ -1091,20 +1139,24 @@ async def _read_table(
     window: eff.Window,
     last_row_end: Mapping[str, float | None] | None,
     now: datetime,
+    known_rows: Mapping[str, Sequence[eff.Row]] | None = None,
 ) -> None:
     """Read one table over ``window`` and cache it; a failure is cached as a failed read.
 
     ``last_row_end`` (``last_row_ends`` of the mapped IDs, from reads made earlier in
     this update) gives the coverage of a history table; None for the recent tables.
+    ``known_rows`` are the rows of ``window`` that this update has read already
+    (``month_table_rows``); they are cached without another read.
     """
     state.windows[source] = window
     rows: Mapping[str, Sequence[eff.Row]] | None
     try:
-        rows = (
-            await reader.read(source, ids, window, READ_UNITS, READ_TYPES)
-            if ids
-            else {}
-        )
+        if known_rows is not None:
+            rows = known_rows
+        elif ids:
+            rows = await reader.read(source, ids, window, READ_UNITS, READ_TYPES)
+        else:
+            rows = {}
         state.errors[source] = None
     except Exception as err:  # noqa: BLE001
         rows = None
@@ -1146,12 +1198,21 @@ async def async_update(
     actions = eff.cache_actions(
         state.tables, state.first_hours_read_at, needed, all_ids, now, tz
     )
+    # The recent tables before the first hours: a history read covers a statistic only by
+    # last row ends read earlier in the update (``efficiency.coverage``), and the first
+    # hours' month rows may become the month table (design D3). Their windows depend only
+    # on ``now`` and the metadata, not on the first hours.
+    for source in RECENT_SOURCES:
+        if source in actions.tables:
+            ids = _read_ids(source, services, all_ids, hourly_only_ids)
+            await _read_table(state, reader, source, ids, needed[source], None, now)
+    month_reads: list[MonthRead | None] = []
     if actions.first_hours:
         # With seasons the first hours reach back to the real start of the statistics
         # (the whole history once per load, then bounded; ``first_hours_window``).
         full_history = any(service.season_dates is not None for service in services)
         base_ids: frozenset[str] = frozenset().union(*(s.ids for s in services))
-        await _refresh_first_hours(
+        month_reads = await _refresh_first_hours(
             state, reader, base_ids, all_ids - base_ids, now, tz, full_history
         )
         needed = needed_windows(services, state, hourly_only_ids, now, tz)
@@ -1161,15 +1222,23 @@ async def async_update(
     # Drop tables no longer needed (the hour table once no service is hourly-only).
     for source in [s for s in state.tables if s not in needed]:
         del state.tables[source]
-    for source in RECENT_SOURCES:
-        if source in actions.tables:
-            ids = _read_ids(source, services, all_ids, hourly_only_ids)
-            await _read_table(state, reader, source, ids, needed[source], None, now)
     last_ends = eff.last_row_ends(all_ids, hourly_only_ids, state.tables)
     for source in eff.HISTORY_SOURCES:
         if source in actions.tables:
+            known_rows = (
+                month_table_rows(month_reads, needed[source])
+                if source == eff.SOURCE_MONTH
+                else None
+            )
             await _read_table(
-                state, reader, source, all_ids, needed[source], last_ends, now
+                state,
+                reader,
+                source,
+                all_ids,
+                needed[source],
+                last_ends,
+                now,
+                known_rows,
             )
     if state.metadata_ok:
         await _refresh_boundaries(state, reader, services, last_ends, now, tz)

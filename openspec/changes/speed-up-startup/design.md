@@ -70,8 +70,8 @@ update (`issues.async_update_issues`), so none is created or deleted before the 
 `read_first_hours` returns its `month` rows and the window they were read for, next to the first hours. When
 `cache_actions` asks for the `month` table, a pure function in `engine.py` builds it from them instead of a new read.
 
-- **Inputs:** per group (output and electrical, defrost) the rows and the window of that read, the needed month
-  window, this update's `last_row_ends` and `now`.
+- **Inputs:** per group (output and electrical, defrost) the rows and the window of that read, and the needed month
+  window. The coverage of the table comes from this update's `last_row_ends`, as for a separate read.
 - **Condition:** the month read of every group succeeded and its window contains the needed month window. Otherwise
   the table is read as before. That is the case at the first update of a month with a season, when the first-hours
   read is bounded to the oldest months.

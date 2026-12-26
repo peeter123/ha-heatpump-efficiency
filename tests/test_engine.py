@@ -9,6 +9,8 @@ registered, so the engine's relative imports of its pure siblings work.
 
 import ast
 import asyncio
+from bisect import bisect_left
+from dataclasses import fields
 from datetime import UTC, date, datetime, timedelta
 import importlib
 from itertools import pairwise
@@ -30,6 +32,7 @@ _pkg.__path__ = [str(PACKAGE)]
 sys.modules["hpe_engine_pkg"] = _pkg
 eff = importlib.import_module("hpe_engine_pkg.efficiency")
 engine = importlib.import_module("hpe_engine_pkg.engine")
+sea = importlib.import_module("hpe_engine_pkg.seasons")
 
 TZ = ZoneInfo("Europe/Amsterdam")
 H = 3600
@@ -45,15 +48,15 @@ def midnight(year, month, day) -> float:
     return datetime(year, month, day, tzinfo=TZ).timestamp()
 
 
-_MIDNIGHTS: dict[date, float] = {}
+_MIDNIGHTS: dict[tuple[date, ZoneInfo], float] = {}
 
 
-def local_midnight(day: date) -> float:
-    """``midnight`` of a date, cached: the fake reader groups up to two years of days per read."""
-    ts = _MIDNIGHTS.get(day)
+def local_midnight(day: date, tz: ZoneInfo) -> float:
+    """Epoch seconds of local midnight, cached: the fake reader groups up to two years of days per read."""
+    ts = _MIDNIGHTS.get((day, tz))
     if ts is None:
-        ts = _MIDNIGHTS[day] = datetime(
-            day.year, day.month, day.day, tzinfo=TZ
+        ts = _MIDNIGHTS[day, tz] = datetime(
+            day.year, day.month, day.day, tzinfo=tz
         ).timestamp()
     return ts
 
@@ -97,18 +100,71 @@ class Series:
             None  # [start, end) epoch seconds without hourly rows
         )
 
+    def change(self, start: int) -> float:
+        """Energy of the hour that starts at ``start`` (epoch seconds)."""
+        return self.rate
+
+    def between(self, start: float, end: float) -> float:
+        """Energy of the hours that start in [start, end), whole UTC hours from the first on."""
+        return (end - start) / H * self.rate
+
+
+VARYING_END = utc(2028, 1, 1).timestamp()
+
+
+class VaryingSeries(Series):
+    """A counter whose rate changes with the UTC day and the month of the year.
+
+    ``rate`` is the lowest number of units per hour; an hour counts 12/64 kWh per unit, so every
+    hourly and 5-minute change and every sum of them is exact in a float. ``day_step`` and
+    ``month_step`` give each counter its own pattern, so the ratio of two differs per day and
+    month and a swapped or shifted row shows.
+    """
+
+    def __init__(
+        self,
+        first: datetime,
+        level: int,
+        day_step: int,
+        month_step: int,
+        source: str = "recorder",
+        base: float = 0.0,
+    ):
+        """Precompute the running energy from the first hour to ``VARYING_END``."""
+        super().__init__(first, level, source, base=base)
+        self.running = [0.0]
+        for start in range(int(self.first), int(VARYING_END), H):
+            day = datetime.fromtimestamp(start, UTC)
+            month = day.year * 12 + day.month
+            units = (
+                level + day.toordinal() * day_step % 13 + 4 * (month * month_step % 11)
+            )
+            self.running.append(self.running[-1] + units * 12 / 64)
+
+    def change(self, start: int) -> float:
+        """Energy of the hour that starts at ``start``."""
+        return self.between(start, start + H)
+
+    def between(self, start: float, end: float) -> float:
+        """Energy of the hours that start in [start, end)."""
+        low, high = (max(0, int((t - self.first) // H)) for t in (start, end))
+        return self.running[high] - self.running[low]
+
 
 class FakeStats:
     """The reader of the engine over synthetic statistics."""
 
-    def __init__(self):
+    def __init__(self, tz: ZoneInfo = TZ):
         """Start with no series, no logged reads and no failing tables."""
+        self.tz = tz  # the time zone of the day and month rows
         self.now: datetime = utc(2026, 11, 17, 10, 20, 30)
         self.series: dict[str, Series] = {}
         self.log: list[dict] = []
         self.meta_log: list[frozenset] = []
         self.fail: set[str] = set()  # tables whose reads raise
         self.fail_single = False  # reads of one statistic (first hours) raise
+        # The first-hours ``month`` reads of these statistics raise.
+        self.fail_first_month: set[str] = set()
 
     # --- the reader interface -------------------------------------------
     async def read(self, source, statistic_ids, window, units, types):
@@ -124,8 +180,14 @@ class FakeStats:
         )
         # ``fail`` breaks the main reads; ``fail_single`` the first-hours reads.
         first_hours = is_first_hours_read(source, statistic_ids, window, self.now)
-        if (source in self.fail and not first_hours) or (
-            self.fail_single and first_hours
+        if (
+            (source in self.fail and not first_hours)
+            or (self.fail_single and first_hours)
+            or (
+                first_hours
+                and source == "month"
+                and not self.fail_first_month.isdisjoint(statistic_ids)
+            )
         ):
             raise RuntimeError("boom")
         now = self.now.timestamp()
@@ -160,15 +222,15 @@ class FakeStats:
 
     def _rows(self, series, source, window, now):
         lo, hi = window.start.timestamp(), window.end.timestamp()
-        rate = series.rate
         if source == "hour":
-            # ``sum``: the running counter at the end of the row (rate per hour since the first hour).
+            # ``sum``: the running counter at the end of the row.
             return [
                 {
                     "start": float(s),
                     "end": float(s + H),
-                    "change": rate + (series.base if s == series.first else 0.0),
-                    "sum": series.base + rate * ((s - series.first) / H + 1),
+                    "change": series.change(s)
+                    + (series.base if s == series.first else 0.0),
+                    "sum": series.base + series.between(series.first, s + H),
                 }
                 for s in self._hours(series, lo, hi, now)
             ]
@@ -181,15 +243,16 @@ class FakeStats:
                 {
                     "start": float(s),
                     "end": float(s + 300),
-                    "change": rate / 12 + (series.base if s == series.first else 0.0),
+                    "change": series.change(s // H * H) / 12
+                    + (series.base if s == series.first else 0.0),
                 }
                 for s in range(int(first), int(min(hi, limit)), 300)
             ]
         # Day and month rows: the hourly rows grouped by the local date (or month) of their
         # start, aligned like statistics_during_period (start to the local day or 1st, end to
         # the next one). Each group counts its whole hours instead of iterating them.
-        first_day = datetime.fromtimestamp(lo, TZ).date()
-        last_day = datetime.fromtimestamp(hi, TZ).date()
+        first_day = datetime.fromtimestamp(lo, self.tz).date()
+        last_day = datetime.fromtimestamp(hi, self.tz).date()
         if source == "day":
             starts = [
                 first_day + timedelta(days=k)
@@ -204,17 +267,18 @@ class FakeStats:
         limit = math.floor((now - series.lag) / H) * H
         rows = []
         for a, b in pairwise(starts):
-            group_start, group_end = local_midnight(a), local_midnight(b)
-            count = math.ceil(min(group_end, limit) / H) - math.ceil(
-                max(group_start, series.first) / H
-            )
-            if count > 0:
+            group_start = local_midnight(a, self.tz)
+            group_end = local_midnight(b, self.tz)
+            first_hour = math.ceil(max(group_start, series.first) / H) * H
+            end_hour = math.ceil(min(group_end, limit) / H) * H
+            if end_hour > first_hour:
                 holds_first = group_start <= series.first < group_end
                 rows.append(
                     {
                         "start": group_start,
                         "end": group_start,
-                        "change": count * rate + (series.base if holds_first else 0.0),
+                        "change": series.between(first_hour, end_hour)
+                        + (series.base if holds_first else 0.0),
                     }
                 )
         return rows
@@ -254,8 +318,11 @@ def make_stats() -> FakeStats:
 class Harness:
     """Runs updates against a fake reader and the engine state of one entry."""
 
-    def __init__(self, stats: FakeStats, mapping=MAPPING, clock=time.perf_counter):
-        """Store the reader, mapping and clock, and start with an empty engine state."""
+    def __init__(
+        self, stats: FakeStats, mapping=MAPPING, clock=time.perf_counter, tz=TZ
+    ):
+        """Store the reader, mapping, clock and time zone, and start with an empty engine state."""
+        self.tz = tz
         self.stats = stats
         self.mapping = mapping
         self.clock = clock
@@ -268,7 +335,7 @@ class Harness:
         meta_start = len(self.stats.meta_log)
         result = asyncio.run(
             engine.async_update(
-                self.state, self.mapping, self.stats, now, TZ, self.clock
+                self.state, self.mapping, self.stats, now, self.tz, self.clock
             )
         )
         calls = self.stats.log[start:]
@@ -280,6 +347,14 @@ class Harness:
         main = [c for c in calls if c not in first]
         self.metadata_reads = len(self.stats.meta_log) - meta_start
         return result, main, first
+
+    def forget_month(self) -> None:
+        """Drop the cached ``month`` table, so the next update reads it by itself.
+
+        An update reads it by itself when no first hours are due or their month rows do not
+        cover it, as at the first update of a month with a season.
+        """
+        del self.state.tables["month"]
 
     def expected_plan(self, now: datetime) -> eff.CacheActions:
         """Return the first cache_actions call of the design D4 protocol.
@@ -318,14 +393,19 @@ class TestReadPlan:
     def assert_plan(self, harness, now, expect_main, expect_first):
         """Run one update and check its reads against the expectation and the D4 protocol.
 
-        The tables read equal the independent expectation and ``result.plan.tables``
+        The planned tables equal the independent expectation and ``result.plan.tables``
         (the second ``cache_actions`` call when first hours were read); first hours are
         read exactly when ``cache_actions`` asked for them on the old cache; and every
-        table is read over the window ``needed_windows`` gives after the update.
+        table is read over the window ``needed_windows`` gives after the update. With
+        first hours that were read, the ``month`` table is built from their month rows
+        instead of being read (speed-up-startup, design D3; no season here).
         """
         before = harness.expected_plan(now)  # asked before the update, on the old cache
         result, main, first = harness.update(now)
-        assert sources(main) == expect_main, now
+        shared = set()
+        if expect_first and not harness.stats.fail_single:
+            shared = expect_main & {"month"}
+        assert sources(main) == expect_main - shared, now
         assert result.plan.tables == frozenset(expect_main), now
         assert bool(first) == expect_first, now
         assert before.first_hours == expect_first, now
@@ -334,6 +414,8 @@ class TestReadPlan:
         needed = harness.needed(now)
         for call in main:
             assert call["window"] == needed[call["source"]], (now, call["source"])
+        for source in shared:
+            assert harness.state.tables[source].window == needed[source], now
         return result, main, first
 
     def assert_unknown(self, service):
@@ -505,11 +587,15 @@ class TestReadPlan:
     def test_failed_read_gives_unknown_periods_and_is_retried(self):
         """A failed read gives unknown, read_failed periods and is retried at the next update."""
         stats = make_stats()
-        stats.fail = {"month"}
         h = Harness(stats)
+        self.assert_plan(
+            h, utc(2026, 11, 17, 10, 15, 30), {"5minute", "month", "day"}, True
+        )
+        h.forget_month()
+        stats.fail = {"month"}
         now = utc(2026, 11, 17, 10, 20, 30)
         result, _main, _ = self.assert_plan(
-            h, now, {"5minute", "month", "day"}, True
+            h, now, {"5minute", "month"}, False
         )  # does not raise
         periods = result.services["heating"].periods
         assert periods["year_to_date"].efficiency is None
@@ -1258,7 +1344,7 @@ class TestFirstHours:
         stats.series[EL_H] = Series(utc(2026, 11, 13, 14), 0.5)
         now = utc(2026, 11, 17, 10)
         stats.now = now
-        hours, baselines, errors = asyncio.run(
+        hours, baselines, errors, _months = asyncio.run(
             engine.read_first_hours(stats, [OUT_H, EL_H], now, TZ)
         )
         assert errors == {}
@@ -1369,7 +1455,7 @@ class TestFirstHours:
         stats.series[EL_H] = Series(
             utc(2026, 3, 1), 0.5
         )  # its earliest rows were removed
-        hours, baselines, errors = asyncio.run(
+        hours, baselines, errors, _months = asyncio.run(
             engine.read_first_hours(stats, [OUT_H, EL_H], now, TZ, True, known)
         )
         assert errors == {}
@@ -1406,7 +1492,7 @@ class TestFirstHours:
         """A statistic without rows has no first hour and no baseline."""
         stats = make_stats()
         stats.series[EL_H] = Series(utc(2099, 1, 1), 0.5)  # no rows yet
-        hours, baselines, errors = asyncio.run(
+        hours, baselines, errors, _months = asyncio.run(
             engine.read_first_hours(stats, [EL_H], utc(2026, 11, 17, 10), TZ)
         )
         assert (hours, baselines, errors) == (
@@ -1414,6 +1500,163 @@ class TestFirstHours:
             {},
             {},
         )  # no first hour, no baseline
+
+
+class TestSharedMonths:
+    """The month table from the month rows of the first hours (speed-up-startup, design D3)."""
+
+    NOW = utc(2026, 11, 17, 10, 20, 30)
+
+    def test_the_recent_tables_are_read_before_the_first_hours(self):
+        """The last row ends that cover a history read are older than every history read."""
+        stats = make_stats()
+        h = Harness(stats, MAPPING_OVERALL)
+        _, _, first = h.update(self.NOW)
+        order = [c["source"] for c in stats.log]
+        assert order[:2] == ["5minute", "hour"]
+        assert stats.log[2] is first[0]
+        assert order[-1] == "day"
+
+    def test_an_entry_without_a_season_reads_no_months_separately(self):
+        """One month read per load: the table holds the rows of its window and the running month."""
+        stats = make_stats()
+        h = Harness(stats)
+        result, main, _ = h.update(self.NOW)
+        assert sources(main) == {"5minute", "day"}
+        assert [c["source"] for c in stats.log].count("month") == 1
+        assert result.plan.tables == frozenset({"5minute", "month", "day"})
+        table = h.state.tables["month"]
+        assert table.window == h.needed(self.NOW)["month"]
+        assert table.covered == frozenset({OUT_H, EL_H, OUT_W, EL_W})
+        assert h.state.windows["month"] == table.window
+        separate = asyncio.run(
+            stats.read("month", table.covered, table.window, {}, frozenset())
+        )
+        assert table.rows == separate
+        assert result.services["heating"].periods["year_to_date"].efficiency == 4.0
+
+    def test_rows_before_the_window_are_dropped_and_the_windows_must_contain_it(self):
+        """``month_table_rows``: by row key, also in a half-hour zone, and only from containing reads."""
+        tz = ZoneInfo("Asia/Kolkata")
+        window = eff.Window(
+            eff.day_start(date(2026, 10, 1), tz), eff.day_start(date(2026, 11, 1), tz)
+        )
+        september, october, november = (
+            {"start": datetime(2026, month, 1, tzinfo=tz).timestamp()}
+            for month in (9, 10, 11)
+        )
+        wide = eff.Window(engine.HISTORY_FLOOR, window.end)
+        read = engine.MonthRead(
+            wide, {OUT_H: [september, october, november], EL_H: [september]}
+        )
+        other = engine.MonthRead(wide, {OUT_W: [october]})
+        assert engine.month_table_rows([read, other], window) == {
+            OUT_H: [october, november],
+            OUT_W: [october],
+        }
+        short = engine.MonthRead(eff.Window(wide.start, window.start), {})
+        for reads in ([], [None], [read, None], [read, short]):
+            assert engine.month_table_rows(reads, window) is None, reads
+
+    def test_month_read_of_the_first_hours_fails(self):
+        """Scenario "Month read of the first hours fails": the months are read separately."""
+        stats = make_stats()
+        stats.fail_first_month = {OUT_H}
+        h = Harness(stats)
+        result, main, _ = h.update(self.NOW)
+        assert sources(main) == {"5minute", "month", "day"}
+        assert h.state.tables["month"].rows
+        assert h.state.first_hours_read_at is None
+        assert result.services["heating"].periods["today"].read_failed
+        stats.fail_first_month = set()
+        now = self.NOW + timedelta(minutes=5)
+        result, _, first = h.update(now)
+        assert "month" in sources(first)  # the first hours are read again
+        assert h.state.first_hours_read_at == now
+        assert result.services["heating"].periods["year_to_date"].efficiency == 4.0
+
+    def test_month_read_of_one_group_of_the_first_hours_fails(self):
+        """The defrost group's failed month read leaves the months to a separate read."""
+        stats = defrost_stats(first=FIRST)
+        stats.fail_first_month = {DEF_H}
+        h = Harness(stats, MAPPING_DEFROST)
+        _, main, _ = h.update(self.NOW)
+        assert "month" in sources(main)
+
+    def test_the_first_update_of_a_month_with_a_season_reads_the_months(self):
+        """The bounded first-hours read ends before the month window does."""
+        stats = season_stats()
+        h = Harness(stats, SEASON_MAPPING)
+        _, main, _ = h.update(self.NOW)
+        assert "month" not in sources(main)  # the whole history was read
+        now = utc(2026, 12, 1, 10, 20, 30)
+        result, main, first = h.update(now)
+        month_window = h.needed(now)["month"]
+        (bounded,) = [c["window"] for c in first if c["source"] == "month"]
+        assert bounded.end < month_window.end
+        assert [c["window"] for c in main if c["source"] == "month"] == [month_window]
+        assert result.services["heating"].periods["year_to_date"].efficiency == 4.0
+
+    def newest_first_hour_in_november(self) -> Harness:
+        """A season entry loaded in November, where the newest first hour is 10 November."""
+        stats = season_stats()
+        stats.series[EL_W] = Series(utc(2026, 11, 10), 0.25)
+        h = Harness(stats, SEASON_MAPPING)
+        h.update(self.NOW)
+        return h
+
+    def test_a_bounded_first_hours_read_that_holds_the_months_is_shared(self):
+        """With the newest first hour in the last completed month the window reaches far enough."""
+        h = self.newest_first_hour_in_november()
+        now = utc(2026, 12, 1, 10, 20, 30)
+        result, main, first = h.update(now)
+        month_window = h.needed(now)["month"]
+        (bounded,) = [c["window"] for c in first if c["source"] == "month"]
+        assert bounded.end == month_window.end < now
+        assert "month" not in sources(main)
+        assert h.state.tables["month"].window == month_window
+        assert result.services["heating"].periods["year_to_date"].efficiency == 4.0
+
+    def test_the_fallback_month_read_fails(self):
+        """A statistic without a row in the bounded window whose second read fails."""
+        h = self.newest_first_hour_in_november()
+        stats = h.stats
+        # Its earlier rows were removed: it has no row in the bounded window.
+        stats.series[OUT_H] = Series(utc(2099, 1, 1), 2.0)
+        now = utc(2026, 12, 1, 10, 20, 30)
+        read = stats.read
+
+        async def fail_fallback(source, statistic_ids, window, units, types):
+            if source == "month" and window == eff.Window(engine.HISTORY_FLOOR, now):
+                raise RuntimeError("boom")
+            return await read(source, statistic_ids, window, units, types)
+
+        stats.read = fail_fallback
+        _, main, _ = h.update(now)
+        assert h.state.first_hours_failed == frozenset({OUT_H})
+        month_window = h.needed(now)["month"]
+        assert [c["window"] for c in main if c["source"] == "month"] == [month_window]
+
+    def test_a_statistic_that_lags_at_the_start_of_the_month_is_read_again(self):
+        """Its month is not covered by the shared rows, so the table is read until it is."""
+        stats = make_stats()
+        stats.series[EL_W].lag = H
+        h = Harness(stats)
+        now = utc(2026, 11, 30, 23, 0, 30)  # 1 December 00:00:30 local
+        result, main, _ = h.update(now)
+        assert "month" not in sources(main)
+        assert EL_W not in h.state.tables["month"].covered
+        assert result.services["hot_water"].periods["year_to_date"].efficiency is None
+        assert result.services["heating"].periods["year_to_date"].efficiency == 4.0
+        result, main, _ = h.update(now + timedelta(minutes=5))
+        assert "month" in sources(main)
+        assert result.services["hot_water"].periods["year_to_date"].efficiency is None
+        stats.series[EL_W].lag = 0
+        result, main, _ = h.update(now + timedelta(minutes=10))
+        assert "month" in sources(main)
+        assert result.services["hot_water"].periods["year_to_date"].efficiency == 4.0
+        _, main, _ = h.update(now + timedelta(minutes=15))
+        assert sources(main) == {"5minute"}
 
 
 class TestImport:
@@ -1520,8 +1763,10 @@ class TestReadFailed:
     def test_month_read_fails(self):
         """Scenario "Month read fails": year to date and rolling 12 months fail, today and month to date do not."""
         stats = make_stats()
-        stats.fail = {"month"}
         h = Harness(stats)
+        h.update(self.NOW - timedelta(minutes=5))
+        h.forget_month()
+        stats.fail = {"month"}
         result, _, _ = h.update(self.NOW)
         for key in ("heating", "hot_water"):
             assert self.flags(result.services[key]) == {
@@ -1536,10 +1781,12 @@ class TestReadFailed:
         assert periods["year_to_date"].efficiency is None
 
     def test_month_read_fails_for_one_update(self):
-        """Scenario "Month read fails for one update": unavailable after the first update only."""
+        """Scenario "Month read fails for one update": unavailable after the failed update only."""
         stats = make_stats()
-        stats.fail = {"month"}
         h = Harness(stats)
+        h.update(self.NOW - timedelta(minutes=5))
+        h.forget_month()
+        stats.fail = {"month"}
         result, _, _ = h.update(self.NOW)
         flags = self.flags(result.services["heating"])
         assert flags["year_to_date"]
@@ -1575,8 +1822,9 @@ class TestReadFailed:
         stats = make_stats()  # Overall: recorder output, external electricity
         stats.fail = {"5minute"}
         h = Harness(stats, MAPPING_OVERALL)
-        result, main, _ = h.update(self.NOW)  # reads the day and month tables
-        assert {"day", "month"} <= sources(main)
+        result, main, _ = h.update(self.NOW)  # fills the day and month tables
+        assert "day" in sources(main)
+        assert "month" in h.state.tables
         overall = result.services["overall"]
         assert self.flags(overall) == {
             "today": False,
@@ -1752,8 +2000,10 @@ class TestReadFailed:
     def test_running_season_needs_a_failed_read(self):
         """Scenario "Running season needs a failed read": the running seasons fail as year to date does."""
         stats = self.overall_stats(season_stats())
-        stats.fail = {"month"}
         h = Harness(stats, self.overall_mapping(SEASON_MAPPING))
+        h.update(utc(2027, 3, 15, 10, 15, 30))
+        h.forget_month()
+        stats.fail = {"month"}
         result, _, _ = h.update(utc(2027, 3, 15, 10, 20, 30))
         for key in ("heating", "overall"):
             service = result.services[key]
@@ -1838,8 +2088,10 @@ class TestDiagnostics:
     def test_diagnostics_are_json_safe_and_show_windows_energies_and_errors(self):
         """Diagnostics are JSON-safe and show windows, energies and errors."""
         stats = make_stats()
-        stats.fail = {"month"}
         h = Harness(stats)
+        h.update(utc(2026, 11, 17, 10, 15, 30))
+        h.forget_month()
+        stats.fail = {"month"}
         result, _, _ = h.update(utc(2026, 11, 17, 10, 20, 30))
         data = engine.diagnostics_data(h.state, result)
         json.dumps(data)
@@ -1993,13 +2245,16 @@ class TestReadDurations:
     def test_a_failed_read_is_listed(self):
         """A failed read is listed with no rows, and its error is kept as before."""
         stats = TimedStats()
-        stats.fail = {"month"}
         h = Harness(stats, clock=stats.clock)
+        h.update(utc(2026, 11, 17, 10, 15, 30))
+        h.forget_month()
+        stats.fail = {"month"}
+        before = len(stats.log)
         result, _, _ = h.update(utc(2026, 11, 17, 10, 20, 30))
-        reads = engine.diagnostics_data(h.state, result)["timings"]["first_update"][
+        reads = engine.diagnostics_data(h.state, result)["timings"]["last_update"][
             "reads"
         ]
-        assert len(reads) == len(stats.log)
+        assert len(reads) == len(stats.log) - before
         (failed,) = [r for r in reads if r["failed"]]
         assert (failed["table"], failed["rows"], failed["seconds"]) == (
             "month",
@@ -2007,8 +2262,8 @@ class TestReadDurations:
             0.25,
         )
         assert h.state.errors["month"] == "RuntimeError: boom"
-        total = engine.diagnostics_data(h.state, result)["timings"]["first_update"]
-        assert total["seconds"] == 1.0 + 0.25 * len(stats.log)
+        total = engine.diagnostics_data(h.state, result)["timings"]["last_update"]
+        assert total["seconds"] == 1.0 + 0.25 * len(reads)
 
     def test_a_cancelled_read_is_listed_and_not_swallowed(self):
         """A cancelled read ends the update, which then has no total duration."""
@@ -2686,3 +2941,374 @@ class TestDefrost:
         assert data["seasons"]["heating"]["defrost_since"] == since
         assert data["seasons"]["heating"]["defrost_energy"] is not None
         assert "efficiency_uncorrected" in data["seasons"]["heating"]
+
+
+# --- same figures (speed-up-startup, spec "History read without duplicates") -------
+
+BEFORE_HISTORY = utc(2024, 1, 1)
+
+
+def assert_result(got, expected: dict, at) -> None:
+    """Compare every field of a result dataclass; a field without an expectation fails."""
+    assert set(expected) == {f.name for f in fields(got)}, (at, type(got).__name__)
+    for name, value in expected.items():
+        assert getattr(got, name) == value, (at, type(got).__name__, name)
+
+
+class Reference:
+    """Every figure of one update from separate, contiguous reads: one per table.
+
+    The rows are summed here, without the engine, its cache or ``TableRead``; only the
+    pure rules for ranges, seasons and ratios are shared with it. The history tables are
+    read over the whole history and the 5-minute table over today.
+    """
+
+    def __init__(self, tables, stats: FakeStats, now: datetime):
+        """Keep the rows per table and derive the first hours from the hourly ones."""
+        self.now, self.tz, self.tables = now, stats.tz, tables
+        self.first = {
+            sid: (rows[0]["start"], rows[0]["change"])
+            for sid, rows in tables["hour"].items()
+        }
+        self.hourly_only = {s for s in tables["hour"] if s not in tables["5minute"]}
+        # The row keys per table and statistic, to find the rows of a range.
+        self.keys = {
+            source: {
+                sid: [
+                    eff.ceil_hour(row["start"])
+                    if source in eff.HISTORY_SOURCES
+                    else row["start"]
+                    for row in rows
+                ]
+                for sid, rows in by_id.items()
+            }
+            for source, by_id in tables.items()
+        }
+
+    @classmethod
+    async def read(
+        cls, stats: FakeStats, ids: frozenset[str], now: datetime
+    ) -> Reference:
+        """Read the four tables for ``ids`` at ``now``."""
+        stats.now = now
+        today = eff.day_start(eff.statistics_day(now, stats.tz), stats.tz)
+        recent = eff.Window(min(today, now - eff.STALENESS_WINDOW), now)
+        history = eff.Window(BEFORE_HISTORY, now)
+        tables = {
+            source: await stats.read(
+                source,
+                ids,
+                recent if source == "5minute" else history,
+                engine.READ_UNITS,
+                engine.READ_TYPES,
+            )
+            for source in ("month", "day", "hour", "5minute")
+        }
+        return cls(tables, stats, now)
+
+    def energy(self, ids, ranges, defrost=False) -> float | None:
+        """Summed change of ``ids`` over ``ranges``; a defrost statistic without its first hour."""
+        if ranges is None:
+            return None
+        total = 0.0
+        for sid in ids:
+            hour, baseline = self.first[sid]
+            for rng in ranges:
+                keys = self.keys[rng.source].get(sid, [])
+                low = bisect_left(keys, rng.start_ts)
+                high = bisect_left(keys, rng.end_ts)
+                for index in range(low, high):
+                    if (
+                        defrost
+                        and rng.source == "5minute"
+                        and hour <= keys[index] < hour + H
+                    ):
+                        continue
+                    total += self.tables[rng.source][sid][index]["change"]
+                if defrost and rng.source != "5minute" and rng.contains(hour):
+                    total -= baseline
+        return total
+
+    def figures(self, service, ranges) -> tuple:
+        """Output, electrical and defrost energy (unrounded) and the efficiency of ``ranges``."""
+        output = self.energy(service.output_ids, ranges)
+        electrical = self.energy(service.electrical_ids, ranges)
+        if not service.defrost_ids:
+            return (
+                output,
+                electrical,
+                None,
+                eff.ratio(output, electrical, service.factor),
+            )
+        defrost = self.energy(service.defrost_ids, ranges, True)
+        efficiency = eff.corrected_ratio(output, defrost, electrical, service.factor)
+        return output, electrical, defrost, efficiency
+
+    def check_ranges(self, service, tables, ranges) -> None:
+        """Compare each statistic's energy in each range with the one from the engine's tables.
+
+        Per range, so that it holds however the engine splits a table into windows.
+        """
+        for rng in ranges or ():
+            for sid in sorted(service.all_ids):
+                defrost = sid in service.defrost_ids
+                got = eff.period_energy(
+                    tables, [sid], [rng], {sid: self.first[sid]} if defrost else None
+                )
+                assert got == self.energy([sid], [rng], defrost), (self.now, sid, rng)
+
+    def check(self, service, tables, result, floor: float | None) -> None:
+        """Compare every field of the result of ``service``, and the energies behind it.
+
+        ``floor``: without seasons the first hours are read from this instant only, so an
+        older one is reported as it (``engine.first_hours_window``); no figure changes.
+        """
+        now, tz, at = self.now, self.tz, (service.key, self.now)
+        effective = eff.effective_start(
+            [self.first[s][0] for s in service.ids], tz, now
+        )
+        hourly = not self.hourly_only.isdisjoint(service.all_ids)
+        recent = self.tables["hour" if hourly else "5minute"]
+        end = min(
+            datetime.fromtimestamp(
+                min(max(r["end"] for r in recent[s]) for s in service.all_ids), UTC
+            ),
+            now,
+        )
+        corrected = bool(service.defrost_ids)
+        defrost_start = eff.defrost_start(
+            [self.first[s][0] for s in service.defrost_ids], now
+        )
+        since = (
+            None if defrost_start is None else defrost_start.astimezone(tz).isoformat()
+        )
+        assert_result(
+            result,
+            {
+                "periods": result.periods,  # compared below
+                "daily": self.points(service, eff.daily_plan, effective, end, hourly),
+                "monthly": self.points(
+                    service, eff.monthly_plan, effective, end, hourly
+                ),
+                "effective_start": eff.effective_start(
+                    [max(self.first[s][0], floor or 0) for s in service.ids], tz, now
+                ).isoformat(),
+                "season": result.season,  # compared below
+                "defrost_ids": service.defrost_ids,
+                "defrost_start": since,
+            },
+            at,
+        )
+        ranges = eff.period_ranges(now, tz, effective, end, hourly)
+        starts = eff.period_starts(now, tz, effective, end, hourly)
+        assert set(result.periods) == set(eff.PERIODS), at
+        for period in eff.PERIODS:
+            self.check_ranges(service, tables, ranges[period])
+            output, electrical, defrost, efficiency = self.figures(
+                service, ranges[period]
+            )
+            start = starts[period]
+            assert_result(
+                result.periods[period],
+                {
+                    "output_energy": None if output is None else round(output, 3),
+                    "electrical_energy": None
+                    if electrical is None
+                    else round(electrical, 3),
+                    "efficiency": efficiency,
+                    "period_start": None if start is None else start.isoformat(),
+                    "includes_estimated": eff.includes_estimated(
+                        start, service.measured_since, tz
+                    ),
+                    "defrost_energy": None if defrost is None else round(defrost, 3),
+                    "efficiency_uncorrected": eff.ratio(
+                        output, electrical, service.factor
+                    )
+                    if corrected
+                    else None,
+                    "defrost_since": since
+                    if corrected and eff.defrost_partial(start, defrost_start)
+                    else None,
+                    "corrected": corrected,
+                    "read_failed": False,
+                },
+                (at, period),
+            )
+        for plan in (eff.daily_plan, eff.monthly_plan):
+            for _, point_ranges in plan(now, tz, effective, end, hourly):
+                self.check_ranges(service, tables, point_ranges)
+        self.check_season(
+            service, tables, result.season, effective, end, hourly, defrost_start
+        )
+
+    def points(self, service, plan, effective, end, hourly) -> list[dict]:
+        """The daily or monthly series."""
+        tz = self.tz
+        points = []
+        defrost_start = eff.defrost_start(
+            [self.first[s][0] for s in service.defrost_ids], self.now
+        )
+        for first_day, ranges in plan(self.now, tz, effective, end, hourly):
+            efficiency = self.figures(service, ranges)[3]
+            if efficiency is None:
+                continue
+            point = {
+                "start": eff.day_start(first_day, tz).astimezone(tz).isoformat(),
+                "efficiency": efficiency,
+                "estimated": eff.includes_estimated(
+                    ranges[0].start, service.measured_since, tz
+                ),
+            }
+            if service.defrost_ids:
+                point["defrost_partial"] = eff.defrost_partial(
+                    ranges[0].start, defrost_start
+                )
+            points.append(point)
+        return points
+
+    def check_season(
+        self, service, tables, result, effective, end, hourly, defrost_start
+    ) -> None:
+        """Compare every field of the season result, the history points included."""
+        now, tz, at = self.now, self.tz, (service.key, self.now)
+        if service.season_dates is None:
+            assert result is None, at
+            return
+        corrected = bool(service.defrost_ids)
+        infos = sea.seasons_since(*service.season_dates, effective, now, tz)
+        figures = []
+        for info in infos:
+            if info.ended:  # from the boundary readings, not from the tables
+                ranges = eff.cover(
+                    eff.statistics_day(info.covered_start, tz),
+                    eff.statistics_day(info.natural_end, tz),
+                    tz,
+                )
+            else:
+                ranges = sea.running_ranges(info, now, tz, end, hourly)
+                self.check_ranges(service, tables, ranges)
+            figures.append(self.figures(service, ranges))
+        points = sea.season_points(
+            infos,
+            [(f[0], f[1]) for f in figures],
+            service.measured_since,
+            tz,
+            service.factor,
+            [f[2] for f in figures] if corrected else None,
+            defrost_start,
+        )
+        point = points[-1] if points else {}
+        assert_result(
+            result,
+            {
+                "efficiency": point.get("efficiency"),
+                "output_energy": point.get("output_energy"),
+                "electrical_energy": point.get("electrical_energy"),
+                "period_start": point.get("start"),
+                "season_end": point.get("end"),
+                "includes_estimated": point.get("estimated", False),
+                "complete": point.get("complete", False),
+                "ended": point.get("ended", False),
+                "points": points,
+                "defrost_energy": point.get("defrost_energy"),
+                "efficiency_uncorrected": eff.ratio(
+                    figures[-1][0], figures[-1][1], service.factor
+                )
+                if corrected and figures
+                else None,
+                "defrost_since": defrost_start.astimezone(tz).isoformat()
+                if corrected and point.get("defrost_partial")
+                else None,
+                "corrected": corrected,
+                "read_failed": False,
+            },
+            at,
+        )
+
+
+def same_figures_stats(tz: ZoneInfo) -> FakeStats:
+    """Statistics with a different history start per service, and a defrost statistic."""
+    stats = FakeStats(tz)
+    for first, series in (
+        (
+            utc(2024, 10, 20, 13),
+            ((OUT_H, 40, 1, 1), (EL_H, 8, 5, 3), (OUT_C, 48, 2, 5), (EL_C, 12, 7, 2)),
+        ),
+        (utc(2025, 11, 23, 14), ((OUT_W, 32, 3, 7), (EL_W, 8, 4, 4))),
+        (utc(2025, 3, 10, 7), ((OUT_A, 56, 6, 6), (EL_A, 16, 8, 9))),
+    ):
+        for sid, *pattern in series:
+            stats.series[sid] = VaryingSeries(first, *pattern)
+    stats.series[EL_A].source = "external"
+    # An imported counter that does not start at 0 (design D12), far below the output.
+    stats.series[DEF_H] = VaryingSeries(utc(2026, 1, 12, 9), 1, 9, 0, base=50.0)
+    return stats
+
+
+# With measured-since dates, so that some results include estimated data and others do not.
+SAME_FIGURES_PLAIN = {
+    "heating": {**MAPPING["heating"], "measured_since": "2026-12-10"},
+    "hot_water": MAPPING["hot_water"],
+    "overall": {**MAPPING_OVERALL["overall"], "measured_since": "2026-02-15"},
+    "cooling": {"output": [OUT_C], "electricity": [EL_C]},
+}
+SAME_FIGURES_DEFROST = {
+    **SAME_FIGURES_PLAIN,
+    "heating": {**SAME_FIGURES_PLAIN["heating"], "defrost_heat": [DEF_H]},
+}
+
+
+@pytest.mark.parametrize("zone", ["Europe/Amsterdam", "Asia/Kolkata"])
+@pytest.mark.parametrize(
+    "mapping",
+    [
+        SAME_FIGURES_PLAIN,
+        {**SAME_FIGURES_PLAIN, "seasons": NORTH},
+        {**SAME_FIGURES_DEFROST, "seasons": NORTH},
+        SAME_FIGURES_DEFROST,
+    ],
+    ids=["plain", "seasons", "seasons-defrost", "defrost"],
+)
+def test_same_figures_as_separate_reads(mapping, zone):
+    """Scenario "Same figures": every period, series point and season equals the reference's."""
+    tz = ZoneInfo(zone)
+    stats = same_figures_stats(tz)
+    services = engine.services_of(mapping)
+    ids = frozenset().union(*(s.all_ids for s in services))
+    # Two loads, each followed by the cached updates, a new day and a new month.
+    loads = (
+        (
+            datetime(2026, 12, 26, 11, 20, 30),
+            datetime(2026, 12, 26, 11, 25, 30),
+            datetime(2026, 12, 27, 9, 0, 30),
+            datetime(2027, 1, 1, 1, 0, 30),
+            datetime(2027, 5, 2, 12, 0, 30),
+        ),
+        (datetime(2026, 3, 1, 0, 20, 30), datetime(2026, 3, 1, 0, 25, 30)),
+    )
+
+    async def run():
+        for moments in loads:
+            state = engine.EngineState()
+            for number, local_time in enumerate(moments):
+                now = local_time.replace(tzinfo=tz).astimezone(UTC)
+                stats.now = now
+                start = len(stats.log)
+                result = await engine.async_update(state, mapping, stats, now, tz)
+                if number == 0:  # the months are shared
+                    assert all(
+                        is_first_hours_read(c["source"], c["ids"], c["window"], now)
+                        for c in stats.log[start:]
+                        if c["source"] == "month"
+                    ), now
+                reference = await Reference.read(stats, ids, now)
+                floor = None
+                if "seasons" not in mapping:
+                    window = engine.first_hours_window(state.first_hours_read_at, tz)
+                    floor = window.start.timestamp()
+                for service in services:
+                    reference.check(
+                        service, state.tables, result.services[service.key], floor
+                    )
+
+    asyncio.run(run())

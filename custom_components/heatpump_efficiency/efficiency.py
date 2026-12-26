@@ -30,11 +30,11 @@ the day that contains now; a month and a year start at the day start of their
 Typical update (the coordinator is glue around these functions):
 
 1. Read the metadata (every update), then ``cache_actions`` says what to
-   read. When it asks for first hours, read them, recompute
-   ``effective_start`` per service and the needed windows
-   (``history_windows``) and call ``cache_actions`` again.
-2. Read the ``5minute`` (and ``hour``) table first, then ``last_row_ends``;
-   read each history table it asks for over its needed window and store it as
+   read. Read the ``5minute`` (and ``hour``) table first. Then, when it asks
+   for first hours, read them, recompute ``effective_start`` per service and
+   the needed windows (``history_windows``) and call ``cache_actions`` again.
+2. Take ``last_row_ends``; get each history table it asks for over its needed
+   window (read it, or take the month rows of the first hours) and store it as
    ``TableRead`` with ``coverage`` from those last row ends.
 3. Per service: ``reads_hourly``, ``coverage_end``, ``period_ranges``, ``period_summary``,
    ``period_starts``, ``includes_estimated``, ``daily_series`` and
@@ -123,7 +123,7 @@ def ts(value: Instant, name: str = "datetime") -> float:
     return float(value)
 
 
-def _ceil_hour(ts: float) -> float:
+def ceil_hour(ts: float) -> float:
     """The first whole UTC hour at or after ``ts`` (epoch seconds)."""
     return float(math.ceil(ts / HOUR_SECONDS) * HOUR_SECONDS)
 
@@ -138,7 +138,7 @@ def _day_start_ts(day: date, tz: tzinfo) -> float:
     day's first existing instant.
     """
     midnight = datetime(day.year, day.month, day.day, tzinfo=tz)
-    return _ceil_hour(midnight.timestamp())
+    return ceil_hour(midnight.timestamp())
 
 
 def day_start(day: date, tz: tzinfo) -> datetime:
@@ -264,9 +264,7 @@ class TableRead:
             pairs = sorted(
                 (
                     (
-                        _ceil_hour(row["start"])
-                        if hourly_keys
-                        else float(row["start"]),
+                        ceil_hour(row["start"]) if hourly_keys else float(row["start"]),
                         row.get("change"),
                     )
                     for row in rows
@@ -1043,8 +1041,9 @@ def cache_actions(
     or, for ``day``, the statistics day changed since that read and, for
     ``month``, the calendar month of the statistics day changed. When first
     hours are read, the coordinator recomputes the needed windows from the new
-    effective starts and calls this again with the new read time; the second
-    call returns the tables to read.
+    effective starts and calls this again with the new read time. The recent
+    tables are read after the first call, and the history tables as the second
+    call says.
     """
     today = statistics_day(aware(now, "now"), tz)
     ids = frozenset(statistic_ids)

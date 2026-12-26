@@ -17,9 +17,9 @@ go, and the next group starts only when CI is green. Only group 5 touches the li
 
 ## 2. Months from the first-hours read
 
-- [ ] 2.1 In `engine.async_update`, read the recent tables before the first hours (design D3, "Order of the reads").
+- [x] 2.1 In `engine.async_update`, read the recent tables before the first hours (design D3, "Order of the reads").
   Update the module docstring and the tests that check the order. Verify: `python scripts/lint.py` exits 0.
-- [ ] 2.2 Return the month rows and their window from `read_first_hours`, and build the `month` table from them when
+- [x] 2.2 Return the month rows and their window from `read_first_hours`, and build the `month` table from them when
   the condition of design D3 holds. Add tests for:
   - the scenario "Month read of the first hours fails";
   - an entry without a season;
@@ -27,10 +27,10 @@ go, and the next group starts only when CI is green. Only group 5 touches the li
   - a statistic that lags at the start of the month, which stays uncovered and is read again.
 
   Verify: `python scripts/lint.py` exits 0.
-- [ ] 2.3 Add the comparison test of the scenario "Same figures" to `tests/test_engine.py`: a reference that computes
+- [x] 2.3 Add the comparison test of the scenario "Same figures" to `tests/test_engine.py`: a reference that computes
   every result from separate, contiguous reads, compared over several dates, Europe/Amsterdam and Asia/Kolkata, with and
   without seasons and a defrost statistic. Verify: it passes, and fails when a month row is left out on purpose.
-- [ ] 2.4 Update "One update" with its sequence diagram and "The cache" in `docs/architecture.md`. Verify: the steps and
+- [x] 2.4 Update "One update" with its sequence diagram and "The cache" in `docs/architecture.md`. Verify: the steps and
   the diagram match `engine.async_update`.
 
 ## 3. Only the days that are used

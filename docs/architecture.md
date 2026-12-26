@@ -163,14 +163,17 @@ with `engine._refresh_metadata`, `engine._refresh_first_hours`, `engine._read_ta
 2. `engine.async_update` returns an empty result at once when no service is configured.
 3. `_refresh_metadata` reads the metadata at every update. The metadata decides which statistics are hourly only,
    through `efficiency.hourly_only`, and so which tables are needed.
-4. `cache_actions` decides which reads this update needs. When it asks for the first hours, `_refresh_first_hours`
-   reads them, the needed windows are computed again from the new effective starts, and `cache_actions` runs a
-   second time.
-5. `_read_table` reads the `5minute` and `hour` tables first, then the `month` and `day` tables, each only when
-   `cache_actions` asks for it.
-6. `_refresh_boundaries` reads the boundaries of seasons, once the metadata has been read successfully.
-7. `compute` builds the result from the cache.
-8. The coordinator logs the read errors that changed, then calls `async_update_issues`, which never raises.
+4. `cache_actions` decides which reads this update needs.
+5. `_read_table` reads the `5minute` and `hour` tables, each only when `cache_actions` asks for it.
+6. When `cache_actions` asks for the first hours, `_refresh_first_hours` reads them, the needed windows are computed
+   again from the new effective starts, and `cache_actions` runs a second time.
+7. `_read_table` caches the `month` and `day` tables that `cache_actions` asks for. A history table covers a
+   statistic only by a last row that the recent tables, read earlier, show. The `month` table is built by
+   `engine.month_table_rows` from the rows of step 6 without another read, when the month reads of the first hours all
+   succeeded and contain its window.
+8. `_refresh_boundaries` reads the boundaries of seasons, once the metadata has been read successfully.
+9. `compute` builds the result from the cache.
+10. The coordinator logs the read errors that changed, then calls `async_update_issues`, which never raises.
 
 ```mermaid
 sequenceDiagram
@@ -185,12 +188,19 @@ sequenceDiagram
     Coord->>Eng: async_update
     Eng->>Rdr: _refresh_metadata
     Eng->>Eff: cache_actions
+    loop 5minute and hour
+        Eng->>Rdr: _read_table, only when cache_actions asks
+    end
     opt the first hours are due
         Eng->>Rdr: _refresh_first_hours
         Eng->>Eff: cache_actions again
     end
-    loop 5minute and hour, then month and day
-        Eng->>Rdr: _read_table, only when cache_actions asks
+    loop month and day, only when cache_actions asks
+        alt month, covered by the month rows of the first hours
+            Eng->>Eng: month_table_rows
+        else
+            Eng->>Rdr: _read_table
+        end
     end
     opt the metadata has been read once
         Eng->>Rdr: _refresh_boundaries
@@ -205,7 +215,10 @@ sequenceDiagram
 
 The engine caches completed history in `engine.EngineState`, so most updates read only today's 5-minute statistics.
 
-- Completed months are read when the integration loads and then once per month.
+- Completed months are cached when the integration loads and then once per month. They come from the month rows of the
+  first hours when those cover them, so no second read is made. That is so at the load, and at the first update of a
+  month without a season. With a season, a later first-hours read ends with the month of
+  the latest first hour, so the first update of a month usually reads the completed months by themselves.
 - Completed days are read once per day, at the first update after the day starts.
 - The first statistics hour of each mapped statistic is read once per day, with the baseline of a defrost statistic.
 - The statistics metadata, which says which statistics exist, their units and whether they are external, is read at
