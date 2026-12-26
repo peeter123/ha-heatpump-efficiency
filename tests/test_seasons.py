@@ -529,11 +529,11 @@ class TestSeasonEnergy:
         ids = frozenset({"x"})
         tables = {
             "day": eff.TableRead(
-                "day", window, {"x": reduce_rows(rows, tz, lambda d: d)}, ids
+                "day", (window,), {"x": reduce_rows(rows, tz, lambda d: d)}, ids
             ),
             "month": eff.TableRead(
                 "month",
-                window,
+                (window,),
                 {"x": reduce_rows(rows, tz, lambda d: (d.year, d.month))},
                 ids,
             ),
@@ -888,7 +888,7 @@ class TestUnit:
         tbl = {
             "day": eff.TableRead(
                 "day",
-                window,
+                (window,),
                 {"o": [dict(day, change=470.0)], "e": [dict(day, change=100.0)]},
                 frozenset({"o", "e"}),
             )

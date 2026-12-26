@@ -130,6 +130,9 @@ read is included without changes at the call sites.
   The shared helpers wait for them explicitly, and the tests of the loading state hold the reader with an event.
 - [Shared and split reads could give another figure in a rare case] -> A test compares every result with the one from
   separate, contiguous reads, over several dates, time zones and mappings.
+- [A first-hours read that fails and succeeds later the same day can add a day window between the cached ones, so the
+  whole day table is read once more; if that read fails too, the figures that need completed days are unavailable for
+  that update] -> Accepted: rare, and the read is retried at every update.
 - [Many services with different history starts give more day reads] -> One short read each, bounded by the number of
   services.
 

@@ -220,13 +220,18 @@ The engine caches completed history in `engine.EngineState`, so most updates rea
   month without a season. With a season, a later first-hours read ends with the month of
   the latest first hour, so the first update of a month usually reads the completed months by themselves.
 - Completed days are read once per day, at the first update after the day starts.
+- The `day` table is read in parts, only around the days that are used: the last days, and the partial month at the start
+  of the rolling 12 months, of the history of a service and of a running season. `efficiency.history_windows` gives one
+  window per part, and parts that overlap or touch are one window. `engine._read_table` makes one read per window and
+  joins the rows. When one of them fails, the whole table is a failed read. The other tables have one window.
 - The first statistics hour of each mapped statistic is read once per day, with the baseline of a defrost statistic.
 - The statistics metadata, which says which statistics exist, their units and whether they are external, is read at
   every update. Home Assistant usually serves it from memory.
 
 `efficiency.cache_actions` decides which tables to read. A read is made again earlier than that when:
 
-- the window it needs is no longer inside the cached one, because the history of a statistic starts earlier;
+- a window it needs is no longer inside one of the cached ones, for example because the history of a statistic starts
+  earlier;
 - its last read failed;
 - it did not cover every mapped statistic yet, because a statistic lagged.
 

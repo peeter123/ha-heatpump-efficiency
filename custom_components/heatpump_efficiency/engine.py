@@ -41,6 +41,8 @@ One update (``async_update``):
    load, later only up to the month of the latest known first hour). Last, the
    history tables are read with the coverage taken from the last row ends of
    the recent tables, which were read before them and before the first hours.
+   The ``day`` table is read in one part per window (``history_windows``, design
+   D4 of ``speed-up-startup``); it is a failed read when one part fails.
    The ``month`` table is not read again when the ``month`` reads of the first
    hours of this update all succeeded and contain its window
    (``month_table_rows``, design D3 of ``speed-up-startup``).
@@ -275,9 +277,9 @@ class EngineState:
     boundaries: dict[datetime, BoundaryRead] = field(
         default_factory=dict
     )  # season boundary reads
-    windows: dict[str, eff.Window] = field(
+    windows: dict[str, tuple[eff.Window, ...]] = field(
         default_factory=dict
-    )  # last window requested per table
+    )  # last windows requested per table
     errors: dict[str, str | None] = field(
         default_factory=dict
     )  # last error per read, None if ok
@@ -668,7 +670,7 @@ def first_hours_window(
     windows = eff.history_windows(now, tz)
     start = windows.get(
         eff.SOURCE_MONTH, windows.get(eff.SOURCE_DAY, windows[eff.SOURCE_5MINUTE])
-    ).start
+    )[0].start
     first = eff.statistics_day(start, tz).replace(day=1)
     previous = (
         date(first.year - 1, 12, 1)
@@ -1007,7 +1009,7 @@ def needed_windows(
     hourly_only_ids: frozenset[str],
     now: datetime,
     tz: tzinfo,
-) -> dict[str, eff.Window]:
+) -> dict[str, tuple[eff.Window, ...]]:
     """The windows to read per table, from the effective starts (``history_windows``)."""
     starts = [
         resolve_effective(service, state.first_hours, tz)[0] for service in services
@@ -1131,30 +1133,57 @@ async def _refresh_first_hours(
     return month_reads
 
 
+async def _read_parts(
+    reader: Reader,
+    source: str,
+    ids: frozenset[str],
+    windows: Sequence[eff.Window],
+) -> dict[str, list[eff.Row]]:
+    """Read ``source`` once per window and join the rows per statistic; a failure raises.
+
+    A ``day`` read also returns the day that starts at the end of its window (ha-core:
+    recorder/statistics.py ``_statistics_during_period_with_session`` moves the end to
+    the end of that day). Rows whose key (``efficiency.TableRead``) lies at or after
+    the end of their window are dropped, except in the last window, whose running day
+    is kept: a statistic whose only history row is today's still counts as having rows
+    (``efficiency.period_energy``).
+    """
+    rows: dict[str, list[eff.Row]] = {}
+    for number, window in enumerate(windows, start=1):
+        part = await reader.read(source, ids, window, READ_UNITS, READ_TYPES)
+        end = window.end.timestamp()
+        for statistic_id, found in part.items():
+            if number < len(windows):
+                found = [r for r in found if eff.ceil_hour(r["start"]) < end]
+            if found:
+                rows.setdefault(statistic_id, []).extend(found)
+    return rows
+
+
 async def _read_table(
     state: EngineState,
     reader: Reader,
     source: str,
     ids: frozenset[str],
-    window: eff.Window,
+    windows: tuple[eff.Window, ...],
     last_row_end: Mapping[str, float | None] | None,
     now: datetime,
     known_rows: Mapping[str, Sequence[eff.Row]] | None = None,
 ) -> None:
-    """Read one table over ``window`` and cache it; a failure is cached as a failed read.
+    """Read one table over ``windows`` and cache it; a failure is cached as a failed read.
 
     ``last_row_end`` (``last_row_ends`` of the mapped IDs, from reads made earlier in
     this update) gives the coverage of a history table; None for the recent tables.
-    ``known_rows`` are the rows of ``window`` that this update has read already
+    ``known_rows`` are the rows of ``windows`` that this update has read already
     (``month_table_rows``); they are cached without another read.
     """
-    state.windows[source] = window
+    state.windows[source] = windows
     rows: Mapping[str, Sequence[eff.Row]] | None
     try:
         if known_rows is not None:
             rows = known_rows
         elif ids:
-            rows = await reader.read(source, ids, window, READ_UNITS, READ_TYPES)
+            rows = await _read_parts(reader, source, ids, windows)
         else:
             rows = {}
         state.errors[source] = None
@@ -1163,8 +1192,8 @@ async def _read_table(
         state.errors[source] = _describe(err)
     covered = frozenset()
     if rows is not None and last_row_end is not None:
-        covered = eff.coverage(list(last_row_end), window, last_row_end)
-    state.tables[source] = eff.TableRead(source, window, rows, covered, now)
+        covered = eff.coverage(list(last_row_end), windows, last_row_end)
+    state.tables[source] = eff.TableRead(source, windows, rows, covered, now)
 
 
 async def async_update(
@@ -1226,7 +1255,8 @@ async def async_update(
     for source in eff.HISTORY_SOURCES:
         if source in actions.tables:
             known_rows = (
-                month_table_rows(month_reads, needed[source])
+                # The month table has one window (``history_windows``).
+                month_table_rows(month_reads, needed[source][0])
                 if source == eff.SOURCE_MONTH
                 else None
             )
@@ -1581,6 +1611,10 @@ def _iso(value: datetime | None) -> str | None:
     return None if value is None else value.isoformat()
 
 
+def _window(window: eff.Window) -> dict[str, str | None]:
+    return {"start": _iso(window.start), "end": _iso(window.end)}
+
+
 def _timing(timing: UpdateTiming | None) -> dict[str, Any] | None:
     if timing is None:
         return None
@@ -1589,10 +1623,7 @@ def _timing(timing: UpdateTiming | None) -> dict[str, Any] | None:
         "reads": [
             {
                 "table": read.table,
-                "window": {
-                    "start": _iso(read.window.start),
-                    "end": _iso(read.window.end),
-                },
+                "window": _window(read.window),
                 "statistics": read.statistics,
                 "rows": read.rows,
                 "seconds": round(read.seconds, 3),
@@ -1614,10 +1645,7 @@ def diagnostics_data(state: EngineState, result: EngineResult | None) -> dict[st
     """
     tables = {
         source: {
-            "window": {
-                "start": _iso(table.window.start),
-                "end": _iso(table.window.end),
-            },
+            "windows": [_window(w) for w in table.windows],
             "read_at": _iso(table.read_at),
             "ok": table.rows is not None,
             "covered": sorted(table.covered),
@@ -1709,8 +1737,8 @@ def diagnostics_data(state: EngineState, result: EngineResult | None) -> dict[st
         "first_hours_failed": sorted(state.first_hours_failed),
         "updated_at": _iso(state.updated_at),
         "windows": {
-            source: {"start": _iso(w.start), "end": _iso(w.end)}
-            for source, w in sorted(state.windows.items())
+            source: [_window(w) for w in windows]
+            for source, windows in sorted(state.windows.items())
         },
         "tables": tables,
         "energies": energies,

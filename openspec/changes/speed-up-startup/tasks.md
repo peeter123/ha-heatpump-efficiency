@@ -35,7 +35,7 @@ go, and the next group starts only when CI is green. Only group 5 touches the li
 
 ## 3. Only the days that are used
 
-- [ ] 3.1 In `efficiency.py`, return disjoint windows per table from `history_windows`, and move `TableRead`,
+- [x] 3.1 In `efficiency.py`, return disjoint windows per table from `history_windows`, and move `TableRead`,
   `period_energy`, `cache_actions` and `coverage` to several windows (design D4). In `engine.py`, read one part per
   window and join the rows, and show the windows in the diagnostics. Update the tests that use the single window. Add
   tests for:
@@ -44,9 +44,9 @@ go, and the next group starts only when CI is green. Only group 5 touches the li
   - no day counted twice at the end of a part.
 
   Verify: `python scripts/lint.py` exits 0, and the comparison test of 2.3 passes unchanged.
-- [ ] 3.2 Add the test of the scenario "First update after a load": one read of the whole history, and no other read of
+- [x] 3.2 Add the test of the scenario "First update after a load": one read of the whole history, and no other read of
   more than two months. Verify: `python scripts/lint.py` exits 0.
-- [ ] 3.3 Update "The cache" in `docs/architecture.md` with the parts of the day table, and the diagnostics text in the
+- [x] 3.3 Update "The cache" in `docs/architecture.md` with the parts of the day table, and the diagnostics text in the
   README where it names the windows. Verify: neither describes one window per table any more.
 
 ## 4. Loading in the background

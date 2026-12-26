@@ -13,9 +13,10 @@ is absent from the result.
 
 Tables. Rows are grouped by the table (source) they were read from, named
 after the ``period`` argument of the read: ``"month"``, ``"day"``, ``"hour"``
-and ``"5minute"``. Each read is kept as a ``TableRead``: the UTC window it was
-read for, its rows (None when the read failed), which statistics it covers and
-when it was made. ``tables`` is ``{source: TableRead}``.
+and ``"5minute"``. Each read is kept as a ``TableRead``: the UTC windows it was
+read for (the ``day`` table is read in parts, only around the days that are
+used), its rows (None when the read failed), which statistics it covers and when
+it was made. ``tables`` is ``{source: TableRead}``.
 
 Statistics days. Home Assistant's hourly rows start on whole UTC hours and are
 grouped into day and month rows by the local date of their start
@@ -34,7 +35,7 @@ Typical update (the coordinator is glue around these functions):
    for first hours, read them, recompute ``effective_start`` per service and
    the needed windows (``history_windows``) and call ``cache_actions`` again.
 2. Take ``last_row_ends``; get each history table it asks for over its needed
-   window (read it, or take the month rows of the first hours) and store it as
+   windows (read it, or take the month rows of the first hours) and store it as
    ``TableRead`` with ``coverage`` from those last row ends.
 3. Per service: ``reads_hourly``, ``coverage_end``, ``period_ranges``, ``period_summary``,
    ``period_starts``, ``includes_estimated``, ``daily_series`` and
@@ -188,7 +189,7 @@ def _add_months(first: date, months: int) -> date:
 
 @dataclass(frozen=True)
 class Window:
-    """A half-open UTC window [start, end) for which one table is read."""
+    """A half-open UTC window [start, end) for which a table is read."""
 
     start: datetime
     end: datetime
@@ -231,7 +232,8 @@ class TableRead:
     """One statistics read of one table, as the coordinator caches it.
 
     ``source``: the table (``month``, ``day``, ``hour`` or ``5minute``).
-    ``window``: the UTC window the read was made for (``history_windows``).
+    ``windows``: the UTC windows the read was made for, disjoint and sorted
+    (``history_windows``).
     ``rows``: ``{statistic_id: [row, ...]}`` as returned, or None when the read
     failed. ``covered``: the statistics this read covers (``coverage``); only
     checked for the day and month tables, because the 5-minute and hour tables
@@ -240,7 +242,7 @@ class TableRead:
     """
 
     source: str
-    window: Window
+    windows: tuple[Window, ...]
     rows: Mapping[str, Sequence[Row]] | None
     covered: frozenset[str] = frozenset()
     read_at: datetime | None = None
@@ -311,6 +313,11 @@ class TableRead:
         return result
 
 
+def _inside(windows: Iterable[Window], item: Window | Range) -> bool:
+    """Whether ``item`` lies inside one of ``windows``."""
+    return any(window.contains(item) for window in windows)
+
+
 @dataclass(frozen=True)
 class CacheActions:
     """What an update reads: the tables in ``tables``, and the first hours when True.
@@ -364,16 +371,17 @@ def last_row_ends(
 
 def coverage(
     statistic_ids: Iterable[str],
-    window: Window,
+    windows: Sequence[Window],
     last_row_end: Mapping[str, Instant | None],
 ) -> frozenset[str]:
-    """The statistics a read of ``window`` covers.
+    """The statistics a read of ``windows`` covers.
 
-    Inputs: the mapped IDs, the read window, and ``last_row_ends`` taken from
+    Inputs: the mapped IDs, the read windows, and ``last_row_ends`` taken from
     reads made before this one in the same update. Covered when, at the time
-    of the read, the statistic's last row ended at or after the window's end.
+    of the read, the statistic's last row ended at or after the end of the
+    last window.
     """
-    end = window.end.timestamp()
+    end = windows[-1].end.timestamp()
     return frozenset(
         statistic_id
         for statistic_id in statistic_ids
@@ -593,8 +601,8 @@ def period_energy(
     Inputs: the cached table reads, the IDs and a period's ranges. A row
     counts in a range when its key (``TableRead``) lies in [start, end). None
     when there is no ID, when a table a range needs was not read or its read
-    failed, when a range is not inside the window its table was read for,
-    when a day or month read does not cover one of the IDs, when a counted row
+    failed, when a range is not inside one of the windows its table was read
+    for, when a day or month read does not cover one of the IDs, when a counted row
     has no ``change``, or when an ID has no rows in any read. A statistic with
     rows elsewhere but none in a range adds 0 there.
 
@@ -608,7 +616,7 @@ def period_energy(
         return None
     for rng in ranges:
         table = tables.get(rng.source)
-        if table is None or table.rows is None or not table.window.contains(rng):
+        if table is None or table.rows is None or not _inside(table.windows, rng):
             return None
         if rng.source in HISTORY_SOURCES and not table.covered.issuperset(ids):
             return None
@@ -966,14 +974,16 @@ def history_windows(
     effective_starts: Iterable[datetime | None] = (None,),
     hourly: bool = False,
     season_starts: Iterable[datetime] = (),
-) -> dict[str, Window]:
-    """The UTC window to read from each table so every period and series is covered.
+) -> dict[str, tuple[Window, ...]]:
+    """The UTC windows to read from each table so every period and series is covered.
 
     Inputs: ``now``, the time zone, the effective start of each configured
     service and Overall, and whether any of them has an hourly-only statistic.
-    ``month`` and ``day``: the union (earliest start to latest end) of the
-    ranges of the four periods and both series over all effective starts; a
-    table no range needs is absent. ``season_starts`` are the covered starts of
+    ``month`` and ``day``: the ranges of the four periods and both series over
+    all effective starts, sorted, with ranges that overlap or touch joined; a
+    table no range needs is absent. The month ranges join into one window, the
+    day ranges into one per part of the history whose days are used.
+    ``season_starts`` are the covered starts of
     the running seasons (one per service with one): the ranges from each start to
     today are included too, so a season longer than the rolling 12 months is
     covered. ``5minute``, and ``hour`` only when
@@ -993,22 +1003,22 @@ def history_windows(
     today = statistics_day(current, tz)
     for season_start in season_starts:
         ranges.extend(cover(statistics_day(season_start, tz), today, tz))
-    windows: dict[str, Window] = {}
-    for rng in ranges:
+    joined: dict[str, list[Window]] = {}
+    for rng in sorted(ranges, key=lambda rng: rng.start_ts):
         if rng.source not in HISTORY_SOURCES:
             continue
-        known = windows.get(rng.source)
-        windows[rng.source] = (
-            Window(rng.start, rng.end)
-            if known is None
-            else Window(min(known.start, rng.start), max(known.end, rng.end))
-        )
+        parts = joined.setdefault(rng.source, [])
+        if parts and rng.start <= parts[-1].end:
+            parts[-1] = Window(parts[-1].start, max(parts[-1].end, rng.end))
+        else:
+            parts.append(Window(rng.start, rng.end))
+    windows = {source: tuple(parts) for source, parts in joined.items()}
     now_utc = current.astimezone(UTC)
     today_start = day_start(statistics_day(current, tz), tz)
     recent = Window(min(today_start, now_utc - STALENESS_WINDOW), now_utc)
-    windows[SOURCE_5MINUTE] = recent
+    windows[SOURCE_5MINUTE] = (recent,)
     if hourly:
-        windows[SOURCE_HOUR] = recent
+        windows[SOURCE_HOUR] = (recent,)
     return windows
 
 
@@ -1018,7 +1028,7 @@ def history_windows(
 def cache_actions(
     tables: Mapping[str, TableRead | None],
     first_hours_read_at: datetime | None,
-    needed: Mapping[str, Window],
+    needed: Mapping[str, Sequence[Window]],
     statistic_ids: Iterable[str],
     now: datetime,
     tz: tzinfo,
@@ -1036,10 +1046,10 @@ def cache_actions(
     hourly-only statistics (the ``hour`` table is in it exactly when a service
     reads hourly). The ``5minute`` and ``hour`` tables are read at
     every update they are needed. A needed ``day`` or ``month`` table is read
-    when it is not cached, its last read failed, the needed window is not
-    inside the cached one, its last read did not cover every mapped statistic,
-    or, for ``day``, the statistics day changed since that read and, for
-    ``month``, the calendar month of the statistics day changed. When first
+    when it is not cached, its last read failed, a needed window is not
+    inside one of the cached ones, its last read did not cover every mapped
+    statistic, or, for ``day``, the statistics day changed since that read and,
+    for ``month``, the calendar month of the statistics day changed. When first
     hours are read, the coordinator recomputes the needed windows from the new
     effective starts and calls this again with the new read time. The recent
     tables are read after the first call, and the history tables as the second
@@ -1053,7 +1063,7 @@ def cache_actions(
         != today
     )
     reads: set[str] = set()
-    for source, window in needed.items():
+    for source, windows in needed.items():
         if source not in HISTORY_SOURCES:
             reads.add(source)
             continue
@@ -1062,7 +1072,7 @@ def cache_actions(
             cached is None
             or cached.rows is None
             or cached.read_at is None
-            or not cached.window.contains(window)
+            or not all(_inside(cached.windows, window) for window in windows)
             or not cached.covered.issuperset(ids)
         ):
             reads.add(source)

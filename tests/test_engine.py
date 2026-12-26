@@ -413,9 +413,12 @@ class TestReadPlan:
             assert before.tables == frozenset(expect_main), now
         needed = harness.needed(now)
         for call in main:
-            assert call["window"] == needed[call["source"]], (now, call["source"])
+            assert call["window"] in needed[call["source"]], (now, call["source"])
+        for source in sources(main):  # one read per window
+            read = [c["window"] for c in main if c["source"] == source]
+            assert read == list(needed[source]), (now, source)
         for source in shared:
-            assert harness.state.tables[source].window == needed[source], now
+            assert harness.state.tables[source].windows == needed[source], now
         return result, main, first
 
     def assert_unknown(self, service):
@@ -1201,12 +1204,14 @@ class TestSeason:
             2.0, midnight(2026, 10, 15), utc(2027, 3, 1, 10, 20).timestamp()
         )
         assert season.efficiency == 4.0
-        assert h.state.windows["day"].start <= local(2026, 10, 15)
+        assert any(w.start <= local(2026, 10, 15) for w in h.state.windows["day"])
         services = engine.services_of(h.mapping)
         starts = [
             engine.resolve_effective(s, h.state.first_hours, TZ)[0] for s in services
         ]
-        assert eff.history_windows(now, TZ, starts)["day"].start > local(2026, 10, 15)
+        assert eff.history_windows(now, TZ, starts)["day"][0].start > local(
+            2026, 10, 15
+        )
 
     def test_running_season_is_read_from_the_tables_and_its_start_is_in_the_windows(
         self,
@@ -1229,9 +1234,9 @@ class TestSeason:
         early = eff.history_windows(
             utc(2027, 1, 15, 10), TZ, [local(2026, 12, 1)], False, [local(2025, 12, 1)]
         )
-        assert early["month"].start == eff.day_start(date(2025, 12, 1), TZ)
+        assert early["month"][0].start == eff.day_start(date(2025, 12, 1), TZ)
         plain = eff.history_windows(utc(2027, 1, 15, 10), TZ, [local(2026, 12, 1)])
-        assert plain["month"].start > early["month"].start
+        assert plain["month"][0].start > early["month"][0].start
 
     def test_between_seasons_and_before_a_season_has_begun(self):
         """Between seasons the last one shows, and a season not begun is unknown."""
@@ -1359,7 +1364,7 @@ class TestFirstHours:
         assert len(months) == 1
         assert months[0]["ids"] == frozenset({OUT_H, EL_H})
         assert months[0]["window"] == engine.first_hours_window(now, TZ)
-        assert eff.history_windows(now, TZ)["month"].start == datetime(
+        assert eff.history_windows(now, TZ)["month"][0].start == datetime(
             2024, 12, 1, tzinfo=TZ
         )
         assert months[0]["window"].start == datetime(2024, 11, 1, tzinfo=TZ)
@@ -1526,11 +1531,11 @@ class TestSharedMonths:
         assert [c["source"] for c in stats.log].count("month") == 1
         assert result.plan.tables == frozenset({"5minute", "month", "day"})
         table = h.state.tables["month"]
-        assert table.window == h.needed(self.NOW)["month"]
+        assert table.windows == h.needed(self.NOW)["month"]
         assert table.covered == frozenset({OUT_H, EL_H, OUT_W, EL_W})
-        assert h.state.windows["month"] == table.window
+        assert h.state.windows["month"] == table.windows
         separate = asyncio.run(
-            stats.read("month", table.covered, table.window, {}, frozenset())
+            stats.read("month", table.covered, table.windows[0], {}, frozenset())
         )
         assert table.rows == separate
         assert result.services["heating"].periods["year_to_date"].efficiency == 4.0
@@ -1591,7 +1596,7 @@ class TestSharedMonths:
         assert "month" not in sources(main)  # the whole history was read
         now = utc(2026, 12, 1, 10, 20, 30)
         result, main, first = h.update(now)
-        month_window = h.needed(now)["month"]
+        (month_window,) = h.needed(now)["month"]
         (bounded,) = [c["window"] for c in first if c["source"] == "month"]
         assert bounded.end < month_window.end
         assert [c["window"] for c in main if c["source"] == "month"] == [month_window]
@@ -1610,11 +1615,11 @@ class TestSharedMonths:
         h = self.newest_first_hour_in_november()
         now = utc(2026, 12, 1, 10, 20, 30)
         result, main, first = h.update(now)
-        month_window = h.needed(now)["month"]
+        (month_window,) = h.needed(now)["month"]
         (bounded,) = [c["window"] for c in first if c["source"] == "month"]
         assert bounded.end == month_window.end < now
         assert "month" not in sources(main)
-        assert h.state.tables["month"].window == month_window
+        assert h.state.tables["month"].windows == (month_window,)
         assert result.services["heating"].periods["year_to_date"].efficiency == 4.0
 
     def test_the_fallback_month_read_fails(self):
@@ -1634,7 +1639,7 @@ class TestSharedMonths:
         stats.read = fail_fallback
         _, main, _ = h.update(now)
         assert h.state.first_hours_failed == frozenset({OUT_H})
-        month_window = h.needed(now)["month"]
+        (month_window,) = h.needed(now)["month"]
         assert [c["window"] for c in main if c["source"] == "month"] == [month_window]
 
     def test_a_statistic_that_lags_at_the_start_of_the_month_is_read_again(self):
@@ -1755,8 +1760,8 @@ class TestReadFailed:
         """Only a table cached with ``rows=None`` is a failed source."""
         state = engine.EngineState()
         window = eff.Window(utc(2026, 11, 1), utc(2026, 11, 2))
-        state.tables["month"] = eff.TableRead("month", window, None)
-        state.tables["day"] = eff.TableRead("day", window, {})
+        state.tables["month"] = eff.TableRead("month", (window,), None)
+        state.tables["day"] = eff.TableRead("day", (window,), {})
         assert engine.failed_sources(state) == frozenset({"month"})
         assert engine.failed_sources(engine.EngineState()) == frozenset()
 
@@ -2941,6 +2946,91 @@ class TestDefrost:
         assert data["seasons"]["heating"]["defrost_since"] == since
         assert data["seasons"]["heating"]["defrost_energy"] is not None
         assert "efficiency_uncorrected" in data["seasons"]["heating"]
+
+
+# --- the parts of the day table (speed-up-startup, design D4) ----------------------
+
+
+def day_reads(calls) -> list[eff.Window]:
+    """Return the windows of the day reads."""
+    return [c["window"] for c in calls if c["source"] == "day"]
+
+
+@pytest.mark.parametrize("part", [0, 1, 2])
+def test_one_part_of_the_days_fails(part):
+    """Scenario "One part of the days fails": unavailable until all parts are read."""
+    stats = make_stats()
+    h = Harness(stats)
+    now = utc(2026, 11, 17, 10, 20, 30)
+    other = Harness(make_stats())
+    other.update(now)
+    broken = other.state.tables["day"].windows[part]
+    read = stats.read
+
+    async def fail_part(source, statistic_ids, window, units, types):
+        rows = await read(source, statistic_ids, window, units, types)
+        if source == "day" and window == broken:
+            raise RuntimeError("boom")
+        return rows
+
+    stats.read = fail_part
+    result, _, _ = h.update(now)
+    assert h.state.tables["day"].rows is None
+    assert h.state.errors["day"].startswith("RuntimeError")
+    heating = result.services["heating"]
+    for name, period in heating.periods.items():
+        needs_days = name != "today"
+        assert period.read_failed == needs_days, name
+        assert (period.efficiency is None) == needs_days, name
+    assert len(heating.daily) == 1  # today only, no point from the part that was read
+    stats.read = read
+    result, main, _ = h.update(now + timedelta(minutes=5))
+    assert day_reads(main) == list(h.state.tables["day"].windows)
+    assert len(day_reads(main)) == 3  # January 2025, November 2025 and the last days
+    for name, period in result.services["heating"].periods.items():
+        assert (period.read_failed, period.efficiency) == (False, 4.0), name
+
+
+@pytest.mark.parametrize("zone", ["Europe/Amsterdam", "Asia/Kolkata"])
+def test_no_day_is_counted_twice_at_the_end_of_a_part(zone):
+    """The day a read adds after its end is dropped, except after the last part."""
+    tz = ZoneInfo(zone)
+    stats = FakeStats(tz)
+    stats.series = make_stats().series
+    h = Harness(stats, tz=tz)
+    now = utc(2026, 11, 17, 10, 20, 30)
+    h.update(now)
+    table = h.state.tables["day"]
+    *earlier, last = table.windows
+    assert len(earlier) == 2
+    keys = [eff.ceil_hour(row["start"]) for row in table.rows[OUT_H]]
+    assert len(keys) == len(set(keys))
+    for window in earlier:
+        separate = asyncio.run(
+            stats.read("day", frozenset({OUT_H}), window, {}, frozenset())
+        )
+        assert eff.ceil_hour(separate[OUT_H][-1]["start"]) == window.end.timestamp()
+        assert window.end.timestamp() not in keys
+    assert max(keys) == last.end.timestamp()  # the running day of the last part
+
+
+def test_first_update_after_a_load_reads_the_whole_history_once():
+    """Scenario "First update after a load": no other read covers more than two months."""
+    stats = FakeStats()
+    for sid, series in make_stats().series.items():
+        stats.series[sid] = Series(
+            utc(2025, 11, 23, 14), series.rate, series.source
+        )  # 13 months before now
+    h = Harness(stats, {**MAPPING, "seasons": NORTH})
+    result, _, _ = h.update(utc(2026, 12, 26, 11, 20, 30))
+    assert result.services["heating"].season is not None
+    long = [
+        (c["source"], c["window"].start)
+        for c in stats.log
+        if c["window"].end - c["window"].start > timedelta(days=62)
+    ]
+    assert long == [("month", engine.HISTORY_FLOOR)]
+    assert len(day_reads(stats.log)) > 1
 
 
 # --- same figures (speed-up-startup, spec "History read without duplicates") -------

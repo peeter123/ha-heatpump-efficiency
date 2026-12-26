@@ -525,7 +525,8 @@ the last error of every read in the diagnostics (see below) tell why.
 Download diagnostics from the entry's menu (Settings, Devices & services, the heat pump entry, the three dots, Download
 diagnostics). They hold:
 
-- the options, the metadata of the mapped statistics, the windows of the last reads and the season dates;
+- the options, the metadata of the mapped statistics, the season dates, and per table the `windows` of its last read
+  (the completed days have one window for each part of the history that is read);
 - the cached energies of every period, the boundary reads of the seasons (instant, readings, reasons, first hours,
   read time) and the season points;
 - the defrost statistics per service with their start, first statistics hours and baselines, and the defrost energy, the

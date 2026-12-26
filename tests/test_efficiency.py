@@ -7,7 +7,7 @@ a package __init__.py.
 import ast
 from datetime import UTC, date, datetime, timedelta
 import importlib.util
-from itertools import pairwise
+from itertools import pairwise, product
 import math
 from pathlib import Path
 import sys
@@ -69,7 +69,7 @@ def tables(covered=None, window=FAR, read_at=None, **by_source):
             covered.update(rows_ or {})
     return {
         SOURCES[key]: eff.TableRead(
-            SOURCES[key], window, rows_, frozenset(covered), read_at
+            SOURCES[key], (window,), rows_, frozenset(covered), read_at
         )
         for key, rows_ in by_source.items()
     }
@@ -233,9 +233,12 @@ class TestPeriodEnergy:
         )
         ts = {
             "day": eff.TableRead(
-                "day", day_window, {"o": [day_row(2026, 11, 13, 9.0)]}, frozenset({"o"})
+                "day",
+                (day_window,),
+                {"o": [day_row(2026, 11, 13, 9.0)]},
+                frozenset({"o"}),
             ),
-            "5minute": eff.TableRead("5minute", FAR, {"o": []}, frozenset({"o"})),
+            "5minute": eff.TableRead("5minute", (FAR,), {"o": []}, frozenset({"o"})),
         }
         # Month to date starts 1 November, before the day window.
         assert sum_for(ts, ["o"], self.ranges()[eff.PERIOD_MONTH_TO_DATE]) is None
@@ -571,7 +574,7 @@ def simulate(now: datetime, tz, effective=None):
     windows = eff.history_windows(now, tz, [effective])
     ts = {}
     five = recorder.read(
-        "5minute", windows["5minute"].start, windows["5minute"].end, tz
+        "5minute", windows["5minute"][0].start, windows["5minute"][0].end, tz
     )
     ts["5minute"] = eff.TableRead(
         "5minute", windows["5minute"], {"x": five}, frozenset(), now
@@ -579,10 +582,17 @@ def simulate(now: datetime, tz, effective=None):
     ends = eff.last_row_ends(["x"], [], ts)
     for source in ("day", "month"):
         if source in windows:
-            w = windows[source]
-            rows_ = recorder.read(source, w.start, w.end, tz)
+            parts = windows[source]
+            rows_ = []
+            for part in parts:  # joined as the engine does
+                end = part.end.timestamp()
+                rows_.extend(
+                    r
+                    for r in recorder.read(source, part.start, part.end, tz)
+                    if part is parts[-1] or eff.ceil_hour(r["start"]) < end
+                )
             ts[source] = eff.TableRead(
-                source, w, {"x": rows_}, eff.coverage(["x"], w, ends), now
+                source, parts, {"x": rows_}, eff.coverage(["x"], parts, ends), now
             )
     return recorder, compiled, ts
 
@@ -1076,10 +1086,10 @@ class TestExternalStatistic:
             ),
             "hour": eff.TableRead("hour", windows["hour"], hour, frozenset(), self.NOW),
             "day": eff.TableRead(
-                "day", FAR, {s: [] for s in hour}, frozenset(hour), self.NOW
+                "day", (FAR,), {s: [] for s in hour}, frozenset(hour), self.NOW
             ),
             "month": eff.TableRead(
-                "month", FAR, {s: [] for s in hour}, frozenset(hour), self.NOW
+                "month", (FAR,), {s: [] for s in hour}, frozenset(hour), self.NOW
             ),
         }
 
@@ -1140,7 +1150,7 @@ class TestExternalStatistic:
             r is None
             for r in eff.period_ranges(self.NOW, TZ, end=end, hourly=True).values()
         )
-        failed = {"hour": eff.TableRead("hour", ts["hour"].window, None)}
+        failed = {"hour": eff.TableRead("hour", ts["hour"].windows, None)}
         assert (
             eff.coverage_end(["ov_out", "ov_el"], {"ov_el"}, failed, self.NOW)
             == eff.NO_COVERAGE
@@ -1278,7 +1288,7 @@ class TestCoverageEnd:
             eff.coverage_end(
                 ["out", "el"],
                 [],
-                {"5minute": eff.TableRead("5minute", FAR, None)},
+                {"5minute": eff.TableRead("5minute", (FAR,), None)},
                 self.NOW,
             )
             == eff.NO_COVERAGE
@@ -1443,46 +1453,141 @@ class TestSeries:
         assert len(eff.daily_plan(self.NOW, TZ, None)) == 31
         assert len(eff.monthly_plan(self.NOW, TZ, None)) == 24
 
+    def window(self, start, end):
+        """Return the window between two local instants."""
+        return eff.Window(start.astimezone(UTC), end.astimezone(UTC))
+
+    def recent_days(self):
+        """The last 30 completed days, the month to date inside them."""
+        return self.window(local(2026, 10, 18), local(2026, 11, 17))
+
     def test_history_windows_cover_all_ranges(self):
         """The history windows cover the month, day and 5-minute ranges."""
         windows = eff.history_windows(self.NOW, TZ)
-        assert windows["month"].start == local(2024, 12, 1).astimezone(UTC)
-        assert windows["month"].end == local(2026, 11, 1).astimezone(UTC)
-        assert windows["day"].start == local(2025, 11, 17).astimezone(UTC)
-        assert windows["day"].end == local(2026, 11, 17).astimezone(UTC)
-        assert windows["5minute"] == eff.Window(
-            local(2026, 11, 17).astimezone(UTC), self.NOW.astimezone(UTC)
+        assert windows["month"] == (
+            self.window(local(2024, 12, 1), local(2026, 11, 1)),
         )
+        assert windows["day"] == (
+            self.window(local(2025, 11, 17), local(2025, 12, 1)),
+            self.recent_days(),
+        )
+        assert windows["5minute"] == (self.window(local(2026, 11, 17), self.NOW),)
         assert "hour" not in windows
 
     def test_history_windows_today_reaches_back_three_hours_after_midnight(self):
         """Just after midnight the 5-minute window reaches back three hours."""
         now = local(2026, 11, 17, 0, 5)
         windows = eff.history_windows(now, TZ)
-        assert windows["5minute"].start == now.astimezone(UTC) - timedelta(hours=3)
+        assert windows["5minute"][0].start == now.astimezone(UTC) - timedelta(hours=3)
 
     def test_history_windows_with_a_recent_effective_start(self):
         """A recent effective start needs no month window."""
         windows = eff.history_windows(self.NOW, TZ, [local(2026, 11, 13)])
         assert "month" not in windows
-        assert windows["day"] == eff.Window(
-            local(2026, 11, 13).astimezone(UTC), local(2026, 11, 17).astimezone(UTC)
+        assert windows["day"] == (
+            self.window(local(2026, 11, 13), local(2026, 11, 17)),
         )
 
     def test_history_windows_with_a_mid_month_effective_start_in_an_old_month(self):
         """A mid-month start in an old month reads its days from the day table."""
         windows = eff.history_windows(self.NOW, TZ, [local(2025, 2, 10)])
         # February 2025 is cut by the effective start: its days come from the day table.
-        assert windows["day"].start == local(2025, 2, 10).astimezone(UTC)
-        assert windows["day"].end == local(2026, 11, 17).astimezone(UTC)
-        assert windows["month"].start == local(2025, 3, 1).astimezone(UTC)
-        assert windows["month"].end == local(2026, 11, 1).astimezone(UTC)
+        assert windows["day"] == (
+            self.window(local(2025, 2, 10), local(2025, 3, 1)),
+            self.window(local(2025, 11, 17), local(2025, 12, 1)),
+            self.recent_days(),
+        )
+        assert windows["month"] == (self.window(local(2025, 3, 1), local(2026, 11, 1)),)
 
     def test_history_windows_union_over_services(self):
         """The windows are the union over the services."""
         windows = eff.history_windows(self.NOW, TZ, [local(2026, 11, 13), None])
-        assert windows["month"].start == local(2024, 12, 1).astimezone(UTC)
-        assert windows["day"].start == local(2025, 11, 17).astimezone(UTC)
+        assert windows["month"][0].start == local(2024, 12, 1).astimezone(UTC)
+        assert windows["day"] == (
+            self.window(local(2025, 11, 17), local(2025, 12, 1)),
+            self.recent_days(),
+        )
+
+    def test_days_a_year_apart(self):
+        """Scenario "Days a year apart": the partial months and the last 30 days only."""
+        now = local(2026, 12, 26, 12)
+        effective = eff.effective_start([local(2025, 11, 23, 14)], TZ)
+        windows = eff.history_windows(now, TZ, [effective])
+        assert windows["day"] == (
+            self.window(local(2025, 11, 24), local(2025, 12, 1)),
+            self.window(local(2025, 12, 26), local(2026, 1, 1)),
+            self.window(local(2026, 11, 26), local(2026, 12, 26)),
+        )
+
+    def test_ranges_that_touch_become_one_window(self):
+        """A partial month that ends where the recent days start joins them."""
+        # The history starts on 10 November: its partial month runs to 1 December, where
+        # the days of this month start.
+        now = local(2026, 12, 26, 12)
+        windows = eff.history_windows(now, TZ, [local(2026, 11, 10)])
+        assert windows["day"] == (
+            self.window(local(2026, 11, 10), local(2026, 12, 26)),
+        )
+
+    @pytest.mark.parametrize("tz", [TZ, KOLKATA], ids=str)
+    def test_at_most_one_month_window(self, tz):
+        """The month ranges join into one window: the engine builds the month table from it."""
+        nows = [
+            local(*moment, tz=tz)
+            for moment in (
+                (2026, 1, 1, 0, 10),
+                (2026, 3, 29, 15),
+                (2026, 11, 17, 12),
+                (2027, 5, 1, 0, 20),
+                (2028, 2, 29, 12),
+            )
+        ]
+        counts = set()
+        for now in nows:
+            # History starts: none, very old, mid-month, this month and in the future.
+            starts = [
+                None,
+                local(2015, 6, 13, 14, tz=tz),
+                now - timedelta(days=500),
+                now - timedelta(days=45),
+                now - timedelta(days=3),
+                now + timedelta(days=40),
+            ]
+            # Seasons: running ones and past ones, also longer than the rolling 12 months.
+            seasons = [now - timedelta(days=d) for d in (0, 20, 200, 800, 1500)]
+            for first, second in product(starts, repeat=2):
+                for running in ([], *([s] for s in seasons), seasons):
+                    windows = eff.history_windows(
+                        now, tz, [first, second], False, running
+                    )
+                    counts.add(len(windows.get("month", ())))
+        assert counts == {0, 1}
+
+    def test_a_range_must_lie_inside_one_window(self):
+        """A range between two windows is unknown and its table is read again."""
+        now = local(2026, 12, 26, 12)
+        windows = (
+            self.window(local(2026, 1, 1), local(2026, 2, 1)),
+            self.window(local(2026, 12, 1), local(2026, 12, 26)),
+        )
+        day = eff.TableRead(
+            "day",
+            windows,
+            {"o": [day_row(2026, 1, 5, 2.0), day_row(2026, 12, 5, 3.0)]},
+            frozenset({"o"}),
+            now,
+        )
+        for start, end, expected in (
+            (local(2026, 1, 1), local(2026, 2, 1), 2.0),
+            (local(2026, 12, 1), local(2026, 12, 26), 3.0),
+            (local(2026, 3, 1), local(2026, 4, 1), None),
+            (local(2026, 1, 1), local(2026, 12, 26), None),
+        ):
+            rng = eff.Range("day", start.astimezone(UTC), end.astimezone(UTC))
+            assert eff.period_energy({"day": day}, ["o"], [rng]) == expected
+            needed = {"day": (self.window(start, end),)}
+            actions = eff.cache_actions({"day": day}, now, needed, ["o"], now, TZ)
+            assert ("day" in actions.tables) == (expected is None), (start, end)
 
 
 class TestCache:
@@ -1548,7 +1653,9 @@ class TestCache:
         """A failed cache read is retried at every update."""
         now = local(2026, 11, 17, 0, 5)
         cache = self.cache_at(now)
-        cache["day"] = eff.TableRead("day", cache["day"].window, None, frozenset(), now)
+        cache["day"] = eff.TableRead(
+            "day", cache["day"].windows, None, frozenset(), now
+        )
         for later in (now + timedelta(minutes=5), now + timedelta(minutes=10)):
             assert self.actions(cache, now, later).tables == {"day", "5minute"}
 
@@ -1575,8 +1682,11 @@ class TestCache:
         }
         cache["month"] = eff.TableRead(
             "month",
-            eff.Window(
-                local(2025, 6, 1).astimezone(UTC), local(2026, 11, 1).astimezone(UTC)
+            (
+                eff.Window(
+                    local(2025, 6, 1).astimezone(UTC),
+                    local(2026, 11, 1).astimezone(UTC),
+                ),
             ),
             {"o": [], "e": []},
             frozenset(self.IDS),
@@ -1722,8 +1832,8 @@ class TestHealth:
             ]
         }
         ts = {
-            "hour": eff.TableRead("hour", FAR, hour_rows),
-            "5minute": eff.TableRead("5minute", FAR, {}),
+            "hour": eff.TableRead("hour", (FAR,), hour_rows),
+            "5minute": eff.TableRead("5minute", (FAR,), {}),
         }
         ends = eff.last_row_ends(["sensor.x"], eff.hourly_only(meta), ts)
         assert eff.health(["sensor.x"], meta, ends, self.NOW)["sensor.x"] == "ok"
@@ -1733,7 +1843,7 @@ class TestHealth:
         ends = eff.last_row_ends(
             ["sensor.x"],
             eff.hourly_only(meta),
-            ts | {"hour": eff.TableRead("hour", FAR, hour_rows)},
+            ts | {"hour": eff.TableRead("hour", (FAR,), hour_rows)},
         )
         assert eff.health(["sensor.x"], meta, ends, self.NOW)["sensor.x"] == "stale"
 
