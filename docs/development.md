@@ -48,12 +48,14 @@ in order:
 To run them all locally, with uv installed, run from the repository root
 
 ```sh
-uv run --no-project --python 3.14 --with pytest-homeassistant==2026.11.2 --with pytest-cov==7.1.0 --with coverage==7.16.2 pytest tests_ha -p no:respx --cov=custom_components/heatpump_efficiency --cov-branch --cov-report=
+uv run --no-project --python 3.14 --with 'pytest-homeassistant[bluetooth]==2026.11.2' --with pytest-cov==7.1.0 --with coverage==7.16.2 pytest tests_ha -p no:respx --cov=custom_components/heatpump_efficiency --cov-branch --cov-report=
 uv run --no-project --python 3.14 --with pytest==9.0.3 --with pytest-asyncio==1.4.0 --with tzdata==2026.6 --with pytest-cov==7.1.0 --with coverage==7.16.2 pytest tests --cov=custom_components/heatpump_efficiency --cov-branch --cov-append --cov-report=term-missing
-uv run --no-project --python 3.14 --with pytest-homeassistant==2026.11.2 --with pytest-cov==7.1.0 --with coverage==7.16.2 coverage report --include="*/config_flow.py" --fail-under=100
-uv run --no-project --python 3.14 --with pytest-homeassistant==2026.11.2 --with pytest-cov==7.1.0 --with coverage==7.16.2 coverage json -o coverage.json
+uv run --no-project --python 3.14 --with 'pytest-homeassistant[bluetooth]==2026.11.2' --with pytest-cov==7.1.0 --with coverage==7.16.2 coverage report --include="*/config_flow.py" --fail-under=100
+uv run --no-project --python 3.14 --with 'pytest-homeassistant[bluetooth]==2026.11.2' --with pytest-cov==7.1.0 --with coverage==7.16.2 coverage json -o coverage.json
 python scripts/coverage_gate.py coverage.json 95
 ```
+
+The `bluetooth` extra pins `habluetooth`, which the harness needs, to the version of Home Assistant 2026.11.2.
 
 The run of `tests/` uses the pins of `scripts/lint.py` and no Home Assistant.
 

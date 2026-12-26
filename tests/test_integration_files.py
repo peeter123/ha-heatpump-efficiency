@@ -382,7 +382,7 @@ def workflow_commands(section: str) -> dict[str, str]:
 
 def pins(command: str) -> dict[str, str]:
     """The exact ``--with`` pins of a uv command, by package name, and its ``--python``."""
-    found = dict(re.findall(r"--with ([\w.-]+)==(\S+)", command))
+    found = dict(re.findall(r"--with '?([\w.\[\]-]+)==([^\s']+)", command))
     assert found
     assert "--python" in command
     return {**found, "--python": re.search(r"--python (\S+)", command).group(1)}
@@ -437,7 +437,7 @@ class TestWorkflow:
         assert "uv run --no-project" in section
         assert re.search(r"--python\s+3\.14\b", section)
         assert re.search(
-            r"--with\s+pytest-homeassistant==\d+\.\d+\.\d+\b(?!-)", section
+            r"--with\s+'pytest-homeassistant\[bluetooth\]==\d+\.\d+\.\d+'", section
         )
         assert "pytest-homeassistant-custom-component" not in section
         assert re.search(

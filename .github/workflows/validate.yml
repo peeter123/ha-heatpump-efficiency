@@ -50,10 +50,11 @@ jobs:
         with:
           version: "0.13.9"
           cache-dependency-glob: .github/workflows/validate.yml
+      # The bluetooth extra pins habluetooth and its companions; unpinned, a release without recover_adapter is taken.
       - name: Run the Home Assistant tests
         run: >-
           uv run --no-project --python 3.14
-          --with pytest-homeassistant==2026.11.2
+          --with 'pytest-homeassistant[bluetooth]==2026.11.2'
           --with pytest-cov==7.1.0
           --with coverage==7.16.2
           pytest tests_ha -p no:respx
@@ -71,14 +72,14 @@ jobs:
       - name: Require full coverage of the config flow
         run: >-
           uv run --no-project --python 3.14
-          --with pytest-homeassistant==2026.11.2
+          --with 'pytest-homeassistant[bluetooth]==2026.11.2'
           --with pytest-cov==7.1.0
           --with coverage==7.16.2
           coverage report --include="*/config_flow.py" --fail-under=100
       - name: Write the JSON coverage report
         run: >-
           uv run --no-project --python 3.14
-          --with pytest-homeassistant==2026.11.2
+          --with 'pytest-homeassistant[bluetooth]==2026.11.2'
           --with pytest-cov==7.1.0
           --with coverage==7.16.2
           coverage json -o coverage.json
