@@ -15,7 +15,7 @@ from custom_components.heatpump_efficiency.diagnostics import (
 )
 from homeassistant.util import dt as dt_util
 
-from .helpers import HEATING, SEASONS, add_entry, add_history, setup_entry
+from .helpers import HEATING, SEASONS, add_entry, add_history, setup_entry, start_entry
 
 SECTIONS = {
     "metadata",
@@ -87,6 +87,23 @@ async def test_the_diagnostics_hold_the_options_the_seasons_and_the_cached_data(
         }
         assert read["failed"] is False
         assert read["seconds"] >= 0
+
+
+async def test_the_diagnostics_during_the_first_update(frozen_hass, held_reads):
+    """Before the first result the diagnostics hold no figures and the first update has no total duration."""
+    hass = frozen_hass
+    await add_history(hass, HEATING)
+    entry = add_entry(hass, {"heating": HEATING})
+    await start_entry(hass, entry)
+    await held_reads.reached.wait()
+
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+
+    assert set(diagnostics) >= SECTIONS
+    assert diagnostics["updated_at"] is None
+    assert diagnostics["energies"] == {}
+    assert diagnostics["timings"]["first_update"]["seconds"] is None
+    json.dumps(diagnostics)
 
 
 async def test_the_diagnostics_without_season_dates_say_so(utc_hass, hass_client):

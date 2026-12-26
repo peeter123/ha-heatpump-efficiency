@@ -131,7 +131,8 @@ async def test_the_issue_of_a_statistic_that_is_no_longer_mapped_is_deleted(
 
     hass.config_entries.async_update_entry(entry, options={"heating": HEATING})
     assert await hass.config_entries.async_reload(entry.entry_id)
-    await hass.async_block_till_done()
+    # The reloaded entry's first update, which deletes the issue, is a background task.
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     assert issues_of(hass, entry) == {}
 

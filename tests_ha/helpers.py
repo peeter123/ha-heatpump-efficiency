@@ -6,6 +6,7 @@ efficiency (the output rate over the electricity rate), whichever hours the peri
 a figure without repeating the period arithmetic of ``tests/``.
 """
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -172,12 +173,22 @@ def add_entry(
     return entry
 
 
-async def setup_entry(hass: HomeAssistant, entry: MockConfigEntry) -> None:
-    """Set up an entry that was added with ``add_entry`` and check that it loaded."""
+async def start_entry(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """Set up an entry that was added with ``add_entry`` and check that it loaded.
+
+    Its first update is a background task, which may still be running: core.py HomeAssistant.async_block_till_done
+    (ha-core 2026.11.2) waits for background tasks only with ``wait_background_tasks``.
+    """
     # config_entries.py ConfigEntries.async_setup sets up the integration and the entry (ha-core 2026.11.2).
     await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.LOADED
+
+
+async def setup_entry(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """Set up an entry as ``start_entry`` does, and wait for its first update."""
+    await start_entry(hass, entry)
+    await hass.async_block_till_done(wait_background_tasks=True)
 
 
 def entity_id_of(
@@ -211,6 +222,15 @@ async def fire_tracker(hass: HomeAssistant, freezer: Any, moment: datetime) -> N
     freezer.move_to(moment)
     async_fire_time_changed(hass)
     await hass.async_block_till_done(wait_background_tasks=True)
+
+
+class HeldReads:
+    """The events of held statistics reads (see the ``held_reads`` fixture)."""
+
+    def __init__(self) -> None:
+        """Start with no read reached and none released."""
+        self.reached = asyncio.Event()  # a read has been asked for and is held
+        self.released = asyncio.Event()  # set by the test to let every read run
 
 
 class ReadFaults:

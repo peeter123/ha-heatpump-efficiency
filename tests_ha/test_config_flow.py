@@ -60,7 +60,8 @@ async def recorder_and_hass(recorder_mock, hass):
     before ``hass``.
     """
     yield
-    await hass.async_block_till_done()
+    # With the background tasks: the first update of an entry that the test set up or reloaded is one.
+    await hass.async_block_till_done(wait_background_tasks=True)
 
 
 @pytest.fixture

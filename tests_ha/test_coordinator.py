@@ -69,7 +69,7 @@ def assert_figures(hass, entry, service, periods=eff.PERIODS):
 def forget_months(entry):
     """Drop the cached months, so the next update reads them by themselves.
 
-    The setup takes them from the month rows of the first hours (engine.py month_table_rows). Later updates read
+    The first update takes them from the month rows of the first hours (engine.py month_table_rows). Later updates read
     them by themselves when they are needed again and no first hours cover them.
     """
     del entry.runtime_data.engine_state.tables["month"]

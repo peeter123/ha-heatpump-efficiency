@@ -1612,7 +1612,7 @@ class TestCache:
         )
 
     def test_setup_reads_everything(self):
-        """The setup reads every table and the first hours."""
+        """The first update after a load reads every table and the first hours."""
         a = self.actions({}, None, local(2026, 11, 17, 12))
         assert a == eff.CacheActions(frozenset({"month", "day", "5minute"}), True)
 

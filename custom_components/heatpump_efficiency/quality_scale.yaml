@@ -49,6 +49,7 @@ rules:
     status: done
     comment: >-
       Only the sensors whose value needs a failed statistics read become unavailable; the others keep their values.
+      Every sensor is also unavailable until the first update after a load has finished.
   integration-owner: done
   log-when-unavailable:
     status: done

@@ -178,9 +178,9 @@ async def test_a_season_that_has_not_begun_is_unknown_without_attributes(frozen_
 
 
 async def test_a_sensor_without_a_result_is_available_and_unknown(frozen_hass):
-    """Without a result for its service, a sensor keeps the coordinator's availability and shows unknown.
+    """With a result that lacks its service, a sensor keeps the coordinator's availability and shows unknown.
 
-    Design D5 of reach-silver-quality-scale: a missing result leaves ``super().available``, which is the coordinator's
+    Design D5 of reach-silver-quality-scale: a missing service leaves ``super().available``, which is the coordinator's
     ``last_update_success`` (ha-core 2026.11.2 helpers/update_coordinator.py CoordinatorEntity.available).
     """
     hass = frozen_hass
@@ -229,7 +229,8 @@ async def test_the_sensors_of_a_service_that_is_no_longer_mapped_are_removed(
 
     hass.config_entries.async_update_entry(entry, options={"heating": HEATING})
     assert await hass.config_entries.async_reload(entry.entry_id)
-    await hass.async_block_till_done()
+    # The reloaded entry's first update is a background task.
+    await hass.async_block_till_done(wait_background_tasks=True)
 
     registry = er.async_get(hass)
     for period in eff.PERIODS:

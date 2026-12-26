@@ -30,8 +30,8 @@ One update (``async_update``):
 1. The metadata is read (every update; a failed read keeps the last good
    metadata), which gives the hourly-only statistics and so whether the
    ``hour`` table is needed. ``cache_actions`` decides the reads. ``5minute``
-   (and ``hour``) are read first. Then, when it asks for first hours (setup,
-   and the first update of a new statistics day), they are read
+   (and ``hour``) are read first. Then, when it asks for first hours (the
+   first update after a load, and the first update of a new statistics day), they are read
    (``read_first_hours``: a ``month`` read over ``first_hours_window``,
    then a ``day`` and an ``hour`` read inside the first month and day), the
    effective starts and windows are recomputed, and ``cache_actions`` is called

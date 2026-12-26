@@ -14,7 +14,7 @@ The integration is a pure core with thin glue around it.
 
 | Module             | Kind | What it does                                                                         |
 | ------------------ | ---- | ------------------------------------------------------------------------------------ |
-| `__init__.py`      | glue | Sets up and unloads an entry, registers the 5-minute timer, migrates old entries.    |
+| `__init__.py`      | glue | Sets up and unloads an entry, starts the first update and the timer, migrates.       |
 | `config_flow.py`   | glue | Shows the setup and options forms and runs the validation of the pure core.          |
 | `const.py`         | glue | Holds the domain and the platform list, importing `homeassistant.const.Platform`.    |
 | `coordinator.py`   | glue | Reads the recorder for the engine, runs one update and holds its result.             |
@@ -132,11 +132,17 @@ flowchart LR
 
 ## The read schedule
 
-`__init__.async_setup_entry` makes the first refresh of the coordinator and then registers
-`coordinator.async_refresh_at` with `async_track_utc_time_change`. The sensors therefore update:
+`__init__.async_setup_entry` registers `coordinator.async_refresh_at` with `async_track_utc_time_change`, sets up
+the sensors and then starts `coordinator.async_refresh` as a background task of the entry. The sensors therefore
+update:
 
 - every 5 minutes at second 30, for example at 12:05:30;
-- once when the integration loads or reloads.
+- once right after the integration loads or reloads.
+
+The setup reads no statistics. Home Assistant does not wait for the background task, and unloading the entry cancels
+it. `async_refresh` holds a lock, so a 5-minute update that is due during the first update starts after it. Until the
+first update has finished the coordinator has no data, and every sensor is unavailable. An unexpected error in that
+update is logged by the coordinator, and the next 5-minute update tries again.
 
 Home Assistant compiles the 5-minute statistics at second 10 of every fifth minute, so an update runs 20 seconds
 after the compilation. Each update reads today's 5-minute statistics. A value is therefore at most about one
@@ -159,7 +165,8 @@ The sequence diagram of one update shows one update in the order of the code. It
 with `engine._refresh_metadata`, `engine._refresh_first_hours`, `engine._read_table` and `engine._refresh_boundaries`,
 `efficiency.cache_actions`, `engine.compute` and `issues.async_update_issues`.
 
-1. The timer calls `async_refresh_at`, which refreshes the coordinator and so calls `_async_update_data`.
+1. The background task of `async_setup_entry` calls `async_refresh` once after the load, and the timer calls
+   `async_refresh_at`, which does the same. Either way the coordinator calls `_async_update_data`.
 2. `engine.async_update` returns an empty result at once when no service is configured.
 3. `_refresh_metadata` reads the metadata at every update. The metadata decides which statistics are hourly only,
    through `efficiency.hourly_only`, and so which tables are needed.
@@ -177,13 +184,18 @@ with `engine._refresh_metadata`, `engine._refresh_first_hours`, `engine._read_ta
 
 ```mermaid
 sequenceDiagram
-    participant Timer as Timer in async_setup_entry
+    participant Setup as async_setup_entry
+    participant Timer as 5-minute timer
     participant Coord as coordinator
     participant Eng as engine.async_update
     participant Eff as efficiency.cache_actions
     participant Rdr as RecorderReader
     participant Iss as issues
-    Timer->>Coord: async_refresh_at, every 5 minutes at second 30
+    alt first update after a load
+        Setup->>Coord: async_refresh, in a background task
+    else every 5 minutes at second 30
+        Timer->>Coord: async_refresh_at
+    end
     Coord->>Coord: _async_update_data
     Coord->>Eng: async_update
     Eng->>Rdr: _refresh_metadata

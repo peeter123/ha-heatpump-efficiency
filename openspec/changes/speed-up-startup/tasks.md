@@ -51,10 +51,10 @@ go, and the next group starts only when CI is green. Only group 5 touches the li
 
 ## 4. Loading in the background
 
-- [ ] 4.1 In `sensor.py`, make a sensor without a result unavailable (design D2), with the ha-core citation. In
+- [x] 4.1 In `sensor.py`, make a sensor without a result unavailable (design D2), with the ha-core citation. In
   `__init__.py`, run the first update as a background task after the platforms (design D1). Verify:
   `python scripts/lint.py` exits 0.
-- [ ] 4.2 In `tests_ha/`, make the shared helpers wait for background tasks, and add tests with a reader held by an
+- [x] 4.2 In `tests_ha/`, make the shared helpers wait for background tasks, and add tests with a reader held by an
   event for the scenarios:
   - "Setup while the recorder is slow";
   - "Five-minute update during the first update";
@@ -65,13 +65,13 @@ go, and the next group starts only when CI is green. Only group 5 touches the li
   Also test that an unexpected error in the first update leaves the entry loaded and the sensors unavailable, and that
   the next 5-minute update recovers. Verify: `python scripts/lint.py` exits 0; the CI run is the check of the harness,
   with the coverage gate met.
-- [ ] 4.3 Update the docs:
+- [x] 4.3 Update the docs:
   - README: the update timing, "Sensors are unavailable", and a note for automations that run at start-up;
   - `docs/calculation.md`: "Unknown or unavailable" and the season sensor states, with their diagrams;
   - `docs/architecture.md`: the read schedule and the sequence diagram.
 
   Verify: no text says that the setup waits for the first read.
-- [ ] 4.4 Set the manifest `version` and the README's Status section to 0.4.0. Verify: they match, and
+- [x] 4.4 Set the manifest `version` and the README's Status section to 0.4.0. Verify: they match, and
   `python scripts/lint.py` exits 0.
 
 ## 5. Release and live check

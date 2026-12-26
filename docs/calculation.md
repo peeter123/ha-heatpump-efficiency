@@ -130,8 +130,9 @@ A sensor shows no number in two different cases, and the difference matters for 
 
 - **Unknown:** every read the sensor needs worked, and there is still no figure. The period has not begun, a mapped
   statistic has no data or is behind, a read did not cover the period yet, or the electricity is below 0.1 kWh.
-- **Unavailable:** a statistics read that the value needs failed at its latest attempt. The sensor shows its figure
-  again at the first update at which that read succeeds. An unavailable sensor has no attributes.
+- **Unavailable:** there is no result yet, because the first update after a load has not finished, or a statistics
+  read that the value needs failed at its latest attempt. In the second case the sensor shows its figure again at the
+  first update at which that read succeeds. An unavailable sensor has no attributes.
 
 A figure is never computed from part of its period. A period is unknown rather than 0 in these cases:
 
@@ -157,6 +158,8 @@ Which reads a sensor needs:
 
 Before the first reads:
 
+- Every sensor is unavailable from the load of the entry until its first update has finished. That update runs in the
+  background after the setup.
 - Every sensor is unavailable until the statistics metadata has been read successfully once. The metadata tells which
   statistics are external and read hourly.
 - Every sensor of a service is unavailable until, for that service, the first statistics hour of each of its mapped
@@ -170,6 +173,7 @@ fails, because availability follows the sensor's own value only.
 The decision flowchart shows the decision for one period sensor, in the order the code applies it. A failed read wins
 over every unknown reason. It is drawn from these functions:
 
+- `sensor.EfficiencySensor.available` gives the unavailable case before the first result.
 - `engine.compute` holds the metadata and first-hours gate.
 - `engine.service_read_failed`, `engine.failed_sources` and `engine.ranges_read_failed` give the unavailable cases.
 - `efficiency.period_ranges` and `efficiency.period_energy` give the unknown cases.
@@ -177,7 +181,9 @@ over every unknown reason. It is drawn from these functions:
 
 ```mermaid
 flowchart TD
-    start(["One period sensor"]) --> meta{"Metadata and first hours read at least once?"}
+    start(["One period sensor"]) --> loaded{"Has the first update after the load finished?"}
+    loaded -->|no| unavailable
+    loaded -->|yes| meta{"Metadata and first hours read at least once?"}
     meta -->|no| metafail{"Did that read fail?"}
     metafail -->|yes| unavailable(["unavailable"])
     metafail -->|no| unknown(["unknown"])
@@ -304,8 +310,8 @@ The Heating, Overall and Cooling season sensors show the season figure by these 
 
 - The state is unknown before the first season has begun within the mapped history. It is also unknown when the
   efficiency of the season is unknown, or when the entry has no valid season dates.
-- The state is unavailable while a read that the shown season needs has failed (see
-  [Unknown or unavailable](#unknown-or-unavailable)).
+- The state is unavailable until the first update after a load has finished, and while a read that the shown season
+  needs has failed (see [Unknown or unavailable](#unknown-or-unavailable)).
 - The sensor has no attributes when no season has begun, when the entry has no valid season dates, or while it is
   unavailable.
 - A season that has begun but whose efficiency is unknown keeps its attributes, with its efficiency null in `seasons`.
@@ -314,10 +320,10 @@ The Heating, Overall and Cooling season sensors show the season figure by these 
 
 The season sensor state diagram shows these states.
 
-- At the first update the sensor goes straight to running or between seasons when the mapped history already holds a
-  season. It starts as unknown before the first season otherwise.
-- It starts as unavailable when the metadata or the first hours cannot be read before their first success. A season
-  that has not begun needs no other read, so it never becomes unavailable for a failed read of its own.
+- After a load the sensor is unavailable until the first update has finished. It then goes to running or between
+  seasons when the mapped history already holds a season, and to unknown before the first season otherwise.
+- It stays unavailable when the metadata or the first hours cannot be read before their first success. A season that
+  has not begun needs no other read, so it never becomes unavailable for a failed read of its own.
 - A running or finished season becomes unavailable when a read it needs fails.
 
 The season sensor state diagram is drawn from these functions:
@@ -328,11 +334,13 @@ The season sensor state diagram is drawn from these functions:
 - `engine._service_season` sets that flag through `engine.ranges_read_failed` and `engine.boundary_read_failed`.
 - `engine.compute` calls `engine.service_read_failed` and passes the flag to `engine._unknown_result`, before the first
   metadata or first-hours read.
-- `sensor_model.season_attributes` and `sensor.SeasonEfficiencySensor` give the attributes and the availability.
+- `sensor_model.season_attributes` and `sensor.SeasonEfficiencySensor` give the attributes and the availability,
+  which before the first result comes from `sensor.EfficiencySensor.available`.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Before
+    [*] --> Loading
+    Loading : Loading - no result yet, unavailable, no attributes
     Before : Before the first season - unknown, no attributes
     Running : A season runs - the season so far
     Between : Between seasons - the last finished season
@@ -340,9 +348,10 @@ stateDiagram-v2
     Before --> Running : the first season begins in the mapped history
     Running --> Between : the season ends
     Between --> Running : the next season begins
-    [*] --> Running : first update, a season runs
-    [*] --> Between : first update, between seasons
-    [*] --> Unavailable : the metadata or first hours read fails before its first success
+    Loading --> Before : first update, no season has begun
+    Loading --> Running : first update, a season runs
+    Loading --> Between : first update, between seasons
+    Loading --> Unavailable : the metadata or first hours read fails before its first success
     Running --> Unavailable : a needed read fails
     Between --> Unavailable : a needed read fails
     Unavailable --> Before : the read works again, no season has begun

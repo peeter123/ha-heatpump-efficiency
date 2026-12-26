@@ -75,16 +75,24 @@ class EfficiencySensor(CoordinatorEntity[HeatPumpEfficiencyCoordinator], SensorE
 
     @property
     def available(self) -> bool:
-        """Whether the coordinator works and the period's own reads did not fail.
+        """Whether there is a result, the coordinator works and the period's own reads did not fail.
 
         helpers/update_coordinator.py CoordinatorEntity.available is the coordinator's
-        last_update_success. helpers/entity.py Entity._stringify_state, called from
+        last_update_success, which DataUpdateCoordinator.__init__ starts as True while
+        data is None: without the data test a sensor would be unknown, not unavailable,
+        until the first update has finished (design D2 of ``speed-up-startup``).
+        helpers/entity.py Entity._stringify_state, called from
         Entity.__async_calculate_state, writes the state ``unavailable`` when this is
         False, and Entity.__async_calculate_state adds the state attributes and the
-        extra state attributes only in its ``if available:`` branch. A missing result
-        leaves the coordinator's value (design D5 of ``reach-silver-quality-scale``).
+        extra state attributes only in its ``if available:`` branch. A result without
+        the sensor's service or period leaves the coordinator's value (design D5 of
+        ``reach-silver-quality-scale``).
         """
-        return super().available and not self._read_failed
+        return (
+            super().available
+            and self.coordinator.data is not None
+            and not self._read_failed
+        )
 
     @property
     def native_value(self) -> float | None:

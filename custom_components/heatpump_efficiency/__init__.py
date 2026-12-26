@@ -3,7 +3,7 @@
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.event import async_track_utc_time_change
 
-from .const import PLATFORMS
+from .const import DOMAIN, PLATFORMS
 from .coordinator import HeatPumpEfficiencyConfigEntry, HeatPumpEfficiencyCoordinator
 from .seasons import default_seasons
 from .validation import with_default_seasons, with_defrost_moved, without_planned
@@ -46,8 +46,6 @@ async def async_setup_entry(
 ) -> None:
     """Set up a heat pump from a config entry."""
     coordinator = HeatPumpEfficiencyCoordinator(hass, entry)
-    # update_coordinator.py: raises ConfigEntryNotReady when the first refresh fails.
-    await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     # helpers/event.py async_track_utc_time_change returns the cancel callback.
     entry.async_on_unload(
@@ -60,6 +58,14 @@ async def async_setup_entry(
     )
     # config_entries.py ConfigEntries.async_forward_entry_setups(entry, platforms)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    # The first update runs after the setup, when the sensors exist. config_entries.py
+    # ConfigEntry.async_create_background_task: start-up does not wait for the task, and
+    # unloading the entry cancels it (_async_process_on_unload). update_coordinator.py
+    # DataUpdateCoordinator.async_refresh holds a lock, so the tracker's refresh never
+    # runs at the same time.
+    entry.async_create_background_task(
+        hass, coordinator.async_refresh(), f"{DOMAIN} first update of {entry.title}"
+    )
 
 
 async def async_unload_entry(

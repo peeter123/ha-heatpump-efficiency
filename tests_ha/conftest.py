@@ -8,7 +8,7 @@ from custom_components.heatpump_efficiency import coordinator as coordinator_mod
 from homeassistant.components.recorder import statistics as recorder_statistics
 from homeassistant.core import HomeAssistant
 
-from .helpers import NOW, ReadFaults
+from .helpers import NOW, HeldReads, ReadFaults
 
 # The test hass uses the configuration folder <ha_test_root>/testing_config, with ha_test_root defaulting to tests
 # (pytest-homeassistant 2026.11.2 _paths.py configure, common.py get_test_config_dir); this repository does not have
@@ -43,6 +43,26 @@ async def frozen_hass(utc_hass: HomeAssistant, freezer) -> HomeAssistant:
     """
     freezer.move_to(NOW)
     return utc_hass
+
+
+@pytest.fixture
+def held_reads():
+    """Hold the coordinator's statistics reads until the test releases them, as a slow recorder would.
+
+    The metadata is not held. A held read waits on the event loop, not on the recorder's executor, so no thread stays
+    blocked: a test that ends or fails with reads held leaves only a task that the unload of the ``hass`` fixture
+    cancels.
+    """
+    held = HeldReads()
+    real_read = coordinator_module.RecorderReader.read
+
+    async def read(reader, *args):
+        held.reached.set()
+        await held.released.wait()
+        return await real_read(reader, *args)
+
+    with patch.object(coordinator_module.RecorderReader, "read", read):
+        yield held
 
 
 @pytest.fixture

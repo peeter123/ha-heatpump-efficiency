@@ -16,7 +16,7 @@ device and sensor names follow the name you give the integration entry.*
 
 ## Status
 
-Version 0.3.1. The integration is installable through the Home Assistant Marketplace from its GitHub link (see
+Version 0.4.0. The integration is installable through the Home Assistant Marketplace from its GitHub link (see
 Installation). It declares the Gold tier of Home Assistant's Integration Quality Scale. The record of every rule, with
 the reason for each exemption and open item, is in
 [quality_scale.yaml](custom_components/heatpump_efficiency/quality_scale.yaml).
@@ -40,8 +40,8 @@ the reason for each exemption and open item, is in
   energy, never a time average of live COP readings.
 - **The 0.1 kWh rule.** Below 0.1 kWh of electricity in a period, the efficiency is unknown.
 - **Never a partial figure.** A period that a read did not cover is unknown, not 0.
-- **Unknown versus unavailable.** Unknown: every read worked and there is still no figure. Unavailable: a read that the
-  value needs has failed.
+- **Unknown versus unavailable.** Unknown: every read worked and there is still no figure. Unavailable: there is no
+  result yet after a load, or a read that the value needs has failed.
 
 The full rules, the worked examples and diagrams are in [docs/calculation.md](docs/calculation.md).
 
@@ -203,8 +203,9 @@ also get a **season** sensor (see "Season sensors"). Hot water has none. A servi
 sensors.
 
 - The state is the efficiency, a ratio such as 3.60, with 2 decimals and state class measurement, so Home Assistant
-  writes no logbook entries. It is unknown when the period is unknown, and unavailable while a statistics read that its
-  value needs has failed (see [Unknown or unavailable](docs/calculation.md#unknown-or-unavailable)).
+  writes no logbook entries. It is unknown when the period is unknown, and unavailable until the first update after a
+  load has finished and while a statistics read that its value needs has failed (see [Unknown or
+  unavailable](docs/calculation.md#unknown-or-unavailable)).
 - The Cooling sensors show the unit `BTU/Wh` when the Cooling efficiency unit is BTU/Wh (the W/W ratio times 3.412142)
   and no unit when it is W/W, so W/W entities are the same as before. The other sensors, Overall included, have no unit.
   No sensor has a device class.
@@ -278,11 +279,17 @@ measured value is the one that matches your bill. The Cooling season figure is i
 
 ### Update timing and caching
 
-The sensors update every 5 minutes at second 30, for example at 12:05:30, and once when the integration loads or
-reloads. Each update reads today's 5-minute statistics, so a value is at most about one 5-minute period old, and
-completed history is cached. A failed read never breaks the integration: the sensors that need it are unavailable until
-it succeeds, the others keep their figure, and the failure is logged once at info level (see "Sensors are unavailable").
-The schedule and the cache are in [The read schedule](docs/architecture.md#the-read-schedule).
+The sensors update every 5 minutes at second 30, for example at 12:05:30, and once right after the integration loads or
+reloads. That first update runs in the background: Home Assistant does not wait for it, and every sensor of the entry is
+unavailable until it has finished. Each update reads today's 5-minute statistics, so a value is at most about one
+5-minute period old, and completed history is cached. A failed read never breaks the integration: the sensors that need
+it are unavailable until it succeeds, the others keep their figure, and the failure is logged once at info level (see
+"Sensors are unavailable"). The schedule and the cache are in [The read
+schedule](docs/architecture.md#the-read-schedule).
+
+**Automations that run at start-up:** Home Assistant can report that it has started while the sensors are still
+unavailable. An automation that reads them at that moment has to allow for it, for example by waiting until the sensor
+is no longer unavailable.
 
 ### After a statistics backfill
 
@@ -497,7 +504,11 @@ Home Assistant's statistics tools (this integration never changes statistics).
 
 ### Sensors are unavailable
 
-A sensor is unavailable while a statistics read that its value needs has failed (see [Unknown or
+After a load or reload every sensor of the entry is unavailable until the first update has finished. The duration of
+that update is in the diagnostics (see below). If it stops at an unexpected error, Home Assistant logs the error and the
+next 5-minute update tries again.
+
+After that, a sensor is unavailable while a statistics read that its value needs has failed (see [Unknown or
 unavailable](docs/calculation.md#unknown-or-unavailable)). The sensors that do not need that read stay available. Each
 failure is logged once, at info level, when the read fails or its error changes, and once when it works again, for
 example:
